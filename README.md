@@ -39,4 +39,5 @@ The source is TypeScript. `npm run typecheck` checks the types; `npm run lint` c
 checks the Firefox extension against Firefox's rules.
 
 On GitHub, CI (`.github/workflows/ci.yml`) runs `npm test` and `npm run lint` on every push and pull request.
+The browser tests (`.github/workflows/browser.yml`) run nightly and from the Actions tab's *Run workflow* button.
 The scripts need Node 22.18 or newer, which runs TypeScript directly.

@@ -1,0 +1,28 @@
+# Runs the browser tests in real Firefox and Chrome against live Scryfall,
+# every night and on demand from the Actions tab. They stay out of the
+# per-push checks because a Scryfall outage or page change fails them with no
+# change to Deckfall; a nightly failure with no new commits points at Scryfall.
+name: Browser tests
+
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # The runner has Firefox; Selenium Manager downloads the drivers and
+      # Chrome for Testing.
+      - run: npm run test:browser
