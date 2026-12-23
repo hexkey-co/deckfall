@@ -89,6 +89,9 @@ function manaCost(cost) {
 
 function render(state) {
   const deck = DeckStore.activeDeck(state);
+  // Redrawing replaces the hovered row without a mouseleave, so drop the
+// preview, shown or pending.
+  hidePreview();
 
   deckSelect.replaceChildren(
     ...state.decks.map((d) => new Option(d.name, d.id, false, d.id === state.activeDeckId)),
@@ -138,6 +141,69 @@ function categoryHeading(name, cards, extraClass = "") {
   return heading;
 }
 
+// Resting on a card's name for SHOW_DELAY shows its image, front face for
+// two-faced cards, so moving across the list does not flash previews.
+// Resting on the row for PRELOAD_DELAY first loads the image, so it is ready
+// by the time the preview shows; passing over rows loads nothing.
+const preview = document.getElementById("preview");
+const PRELOAD_DELAY = 100; // milliseconds
+const SHOW_DELAY = 500; // milliseconds
+let showTimer;
+let pointer; // the latest pointer event over the hovered name
+const preloaded = new Set();
+
+// Scryfall's image server names files by card id, so no API request is needed.
+function imageUrl(card) {
+  const id = card.id;
+  return /^[0-9a-f-]{36}$/.test(id) ? `https://cards.scryfall.io/normal/front/${id[0]}/${id[1]}/${id}.jpg` : null;
+}
+
+function preload(card) {
+  const url = imageUrl(card);
+  if (!url || preloaded.has(url)) return;
+  preloaded.add(url);
+  new Image().src = url;
+}
+
+function schedulePreview(card, event) {
+  const url = imageUrl(card);
+  if (!url) return;
+  pointer = event;
+  showTimer = setTimeout(() => {
+    preview.src = url;
+    preview.alt = card.name;
+    preview.hidden = false;
+    placePreview(pointer);
+  }, SHOW_DELAY);
+}
+
+function followPointer(event) {
+  pointer = event;
+  if (!preview.hidden) placePreview(event);
+}
+
+// Puts the image beside the pointer, on whichever side has more room, and
+// keeps it inside the window, shrinking it in a short popup.
+function placePreview(event) {
+  const margin = 8;
+  const height = Math.min(320, innerHeight - 2 * margin);
+  const width = Math.round(height * (488 / 680));
+  preview.style.height = `${height}px`;
+  preview.style.width = `${width}px`;
+  const left = event.clientX > innerWidth / 2 ? event.clientX - width - 16 : event.clientX + 16;
+  preview.style.left = `${Math.max(margin, Math.min(left, innerWidth - width - margin))}px`;
+  preview.style.top = `${Math.max(margin, Math.min(event.clientY - height / 2, innerHeight - height - margin))}px`;
+}
+
+function hidePreview() {
+  clearTimeout(showTimer);
+  preview.hidden = true;
+  preview.removeAttribute("src");
+}
+
+// A broken image, such as for a card Scryfall no longer has, shows nothing.
+preview.addEventListener("error", hidePreview);
+
 function rowButton(text, title, onClick) {
   const button = document.createElement("button");
   button.type = "button";
@@ -157,11 +223,21 @@ function cardRow(deck, card, board) {
 
   const name = document.createElement(card.uri ? "a" : "span");
   name.className = "name";
-  name.textContent = card.name;
   if (card.uri) {
     name.href = card.uri;
     name.target = "_blank";
   }
+  // The name fills the row's free space; only its text shows the preview.
+  const text = document.createElement("span");
+  text.textContent = card.name;
+  text.addEventListener("mouseenter", (event) => schedulePreview(card, event));
+  text.addEventListener("mousemove", followPointer);
+  text.addEventListener("mouseleave", hidePreview);
+  name.append(text);
+
+  let preloadTimer;
+  item.addEventListener("mouseenter", () => (preloadTimer = setTimeout(() => preload(card), PRELOAD_DELAY)));
+  item.addEventListener("mouseleave", () => clearTimeout(preloadTimer));
 
   item.append(
     quantity,

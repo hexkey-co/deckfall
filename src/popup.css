@@ -16,6 +16,20 @@ body.panel {
   width: auto;
 }
 
+/* Room for a card preview even when the deck is short; the popup sizes
+   itself to its content. */
+body:not(.panel) {
+  min-height: 360px;
+}
+
+#preview {
+  position: fixed;
+  z-index: 10;
+  border-radius: 4.75% / 3.5%;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+
 .notice {
   display: flex;
   align-items: center;
