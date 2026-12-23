@@ -12,6 +12,8 @@
 const DeckStore = (() => {
   const KEY = "deckfall";
   const STATUS_KEY = "deckfall.fetchStatus";
+  // The deck that adding a card creates when there is none.
+  const DEFAULT_DECK_NAME = "My deck";
 
   async function load() {
     const stored = await chrome.storage.local.get(KEY);
@@ -71,6 +73,7 @@ const DeckStore = (() => {
   return {
     load,
     activeDeck,
+    DEFAULT_DECK_NAME,
     fetchDetails,
 
     // Whether a saved card lacks details that fetchDetails provides.
@@ -119,7 +122,7 @@ const DeckStore = (() => {
     // Adds one copy to the active deck, creating a deck if there is none.
     addCard: (card) =>
       update((s) => {
-        const deck = activeDeck(s) ?? newDeck(s, "My deck");
+        const deck = activeDeck(s) ?? newDeck(s, DEFAULT_DECK_NAME);
         const entry = deck.cards.find((c) => c.name === card.name);
         if (!entry) {
           deck.cards.push({ ...card, quantity: 1 });

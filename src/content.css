@@ -5,7 +5,7 @@
 .deckfall-add {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  max-width: 100%;
   border: none;
   border-radius: 999px;
   background: #5b3cc4;
@@ -26,6 +26,7 @@
   right: 8%;
   z-index: 2;
   min-width: 28px;
+  max-width: 84%;
   height: 28px;
   justify-content: center;
   padding: 0 8px;
@@ -39,6 +40,26 @@
   opacity: 1;
 }
 
+.deckfall-deck {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  margin-left: 6px;
+}
+
+/* In search results the deck name stays folded until the button is hovered. */
+.deckfall-add-grid .deckfall-deck {
+  max-width: 0;
+  margin-left: 0;
+  transition: max-width 0.15s, margin-left 0.15s;
+}
+
+.deckfall-add-grid:hover .deckfall-deck,
+.deckfall-add-grid:focus-visible .deckfall-deck {
+  max-width: 160px;
+  margin-left: 6px;
+}
+
 .deckfall-add-profile {
   margin-top: 8px;
   padding: 8px 14px;
@@ -49,6 +70,8 @@
 }
 
 .deckfall-count {
+  flex: none;
+  margin-left: 6px;
   min-width: 18px;
   padding: 2px 5px;
   border-radius: 999px;

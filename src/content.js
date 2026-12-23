@@ -1,10 +1,13 @@
 // Adds a Deckfall button to every card on Scryfall search results and card
 // pages. Clicking it adds one copy of that card to the active deck; the badge
 // shows how many copies of the card, in any printing, the active deck holds.
+// The button names the active deck: on card pages always, and in search
+// results when hovered.
 
 const CARD_ID_IN_IMAGE = /\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\./;
 
 let activeCards = new Map(); // card name -> quantity in the active deck
+let deckName = DeckStore.DEFAULT_DECK_NAME; // the deck a click adds to
 
 // Scryfall titles card images "English Name (Set Name #123)", even for
 // printings in other languages, so the name groups every printing.
@@ -16,9 +19,9 @@ function makeButton(card, extraClass) {
   const button = document.createElement("button");
   button.type = "button";
   button.className = `deckfall-add ${extraClass}`;
-  button.title = "Add to Deckfall deck";
   button.dataset.cardName = card.name;
-  button.innerHTML = '<span class="deckfall-plus">+</span><span class="deckfall-count"></span>';
+  button.innerHTML =
+    '<span class="deckfall-plus">+</span><span class="deckfall-deck"></span><span class="deckfall-count"></span>';
   button.addEventListener("click", async (event) => {
     event.preventDefault();
     event.stopPropagation();
@@ -54,9 +57,7 @@ function decorateCardProfile(profile) {
     image: img.src,
     uri: location.origin + location.pathname,
   };
-  const button = makeButton(card, "deckfall-add-profile");
-  button.querySelector(".deckfall-plus").textContent = "+ Add to Deckfall";
-  actions.append(button);
+  actions.append(makeButton(card, "deckfall-add-profile"));
 }
 
 function decorate(root) {
@@ -68,16 +69,21 @@ function decorate(root) {
     profile.dataset.deckfall = "";
     decorateCardProfile(profile);
   }
-  renderCounts();
+  renderButtons();
 }
 
-function renderCounts() {
+// Only writes what changed: every write is a mutation the observer below sees.
+function setText(element, text) {
+  if (element.textContent !== text) element.textContent = text;
+}
+
+function renderButtons() {
   for (const button of document.querySelectorAll(".deckfall-add")) {
     const quantity = activeCards.get(button.dataset.cardName) ?? 0;
-    const text = quantity > 0 ? String(quantity) : "";
-    const count = button.querySelector(".deckfall-count");
-    // Only write on change: every write is a mutation the observer below sees.
-    if (count.textContent !== text) count.textContent = text;
+    setText(button.querySelector(".deckfall-count"), quantity > 0 ? String(quantity) : "");
+    const profile = button.classList.contains("deckfall-add-profile");
+    setText(button.querySelector(".deckfall-deck"), profile ? `Add to ${deckName}` : deckName);
+    if (button.title !== `Add to ${deckName}`) button.title = `Add to ${deckName}`;
     button.classList.toggle("deckfall-in-deck", quantity > 0);
   }
 }
@@ -85,7 +91,8 @@ function renderCounts() {
 function setState(state) {
   const deck = DeckStore.activeDeck(state);
   activeCards = new Map((deck?.cards ?? []).map((c) => [c.name, c.quantity]));
-  renderCounts();
+  deckName = deck?.name ?? DeckStore.DEFAULT_DECK_NAME;
+  renderButtons();
 }
 
 DeckStore.load().then(setState);
