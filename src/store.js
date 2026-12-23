@@ -105,6 +105,12 @@ const DeckStore = (() => {
         if (s.activeDeckId === deckId) s.activeDeckId = s.decks[0]?.id ?? null;
       }),
 
+    renameDeck: (deckId, name) =>
+      update((s) => {
+        const deck = s.decks.find((d) => d.id === deckId);
+        if (deck) deck.name = name;
+      }),
+
     setActiveDeck: (deckId) =>
       update((s) => {
         s.activeDeckId = deckId;

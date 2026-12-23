@@ -13,8 +13,15 @@
 
     <header>
       <select id="deck-select" aria-label="Active deck"></select>
+      <button id="rename-deck" type="button" title="Rename this deck">Rename</button>
       <button id="delete-deck" type="button" title="Delete this deck">Delete</button>
     </header>
+
+    <form id="rename-form" hidden>
+      <input id="rename-input" aria-label="Deck name" required />
+      <button type="submit">Save</button>
+      <button id="rename-cancel" type="button">Cancel</button>
+    </form>
 
     <form id="new-deck">
       <input id="new-deck-name" placeholder="New deck name" required />

@@ -1,5 +1,9 @@
 const deckSelect = document.getElementById("deck-select");
 const deleteDeck = document.getElementById("delete-deck");
+const renameDeck = document.getElementById("rename-deck");
+const renameForm = document.getElementById("rename-form");
+const renameInput = document.getElementById("rename-input");
+const header = document.querySelector("header");
 const newDeckForm = document.getElementById("new-deck");
 const newDeckName = document.getElementById("new-deck-name");
 const summary = document.getElementById("summary");
@@ -82,7 +86,7 @@ function render(state) {
   deckSelect.replaceChildren(
     ...state.decks.map((d) => new Option(d.name, d.id, false, d.id === state.activeDeckId)),
   );
-  deckSelect.disabled = deleteDeck.disabled = !deck;
+  deckSelect.disabled = renameDeck.disabled = deleteDeck.disabled = !deck;
 
   if (!deck) {
     summary.textContent = "No decks yet. Create one, or add a card and a deck is made for you.";
@@ -161,6 +165,35 @@ sortDirection.addEventListener("click", async () => {
   localStorage.setItem("deckfall.sortDirection", descending ? "desc" : "asc");
   renderSortDirection();
   render(await DeckStore.load());
+});
+
+// Renaming swaps the deck selector for a text field until saved or cancelled.
+function showRename(renaming) {
+  header.hidden = renaming;
+  renameForm.hidden = !renaming;
+}
+
+renameDeck.addEventListener("click", async () => {
+  const deck = DeckStore.activeDeck(await DeckStore.load());
+  if (!deck) return;
+  renameInput.value = deck.name;
+  showRename(true);
+  renameInput.select();
+});
+
+renameForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const name = renameInput.value.trim();
+  if (name) await DeckStore.renameDeck(deckSelect.value, name);
+  showRename(false);
+});
+
+document.getElementById("rename-cancel").addEventListener("click", () => showRename(false));
+renameInput.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") {
+    event.preventDefault(); // Keep the popup open.
+    showRename(false);
+  }
 });
 
 deleteDeck.addEventListener("click", async () => {

@@ -6,6 +6,11 @@ body {
   color: #222;
 }
 
+/* Rules below set display on elements that can be hidden. */
+[hidden] {
+  display: none !important;
+}
+
 /* In the side panel, fill the pane instead of sizing like a popup. */
 body.panel {
   width: auto;
@@ -20,10 +25,6 @@ body.panel {
   border-radius: 4px;
   background: #eef;
   color: #335;
-}
-
-#fetch-status[hidden] {
-  display: none;
 }
 
 #fetch-status.failed {
