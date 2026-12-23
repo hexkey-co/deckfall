@@ -362,6 +362,13 @@ body.panel #cards {
   color: var(--danger);
 }
 
-#empty {
+#filter {
+  display: block;
+  width: 100%;
+  margin-bottom: 4px;
+}
+
+#empty,
+#no-matches {
   color: #666;
 }

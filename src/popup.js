@@ -18,6 +18,8 @@ const cardList = document.getElementById("cards");
 const empty = document.getElementById("empty");
 const sort = document.getElementById("sort");
 const sortDirection = document.getElementById("sort-direction");
+const filter = document.getElementById("filter");
+const noMatches = document.getElementById("no-matches");
 
 // The sort order is a view preference, kept per browser rather than per deck.
 sort.value = localStorage.getItem("deckfall.sort") ?? "name";
@@ -107,18 +109,25 @@ function render(state) {
   if (!deck) {
     summary.textContent = "No decks yet. Create one, or add a card and a deck is made for you.";
     cardList.replaceChildren();
-    empty.hidden = true;
+    empty.hidden = filter.hidden = noMatches.hidden = true;
     return;
   }
 
-  const sideboard = deck.sideboard ?? [];
   const total = count(deck.cards);
   // The total counts the main deck only, as deck sizes are usually given.
-  summary.textContent = cardCount(total) + (sideboard.length ? ` · ${count(sideboard)} in sideboard` : "");
-  empty.hidden = deck.cards.length + sideboard.length > 0;
+  summary.textContent =
+    cardCount(total) + (deck.sideboard?.length ? ` · ${count(deck.sideboard)} in sideboard` : "");
+  empty.hidden = deckHasCards;
+  filter.hidden = !deckHasCards;
+
+  // The filter narrows the list; the summary above keeps the deck's totals,
+  // and each heading counts the cards it shows.
+  const cards = deck.cards.filter(matchesFilter);
+  const sideboard = (deck.sideboard ?? []).filter(matchesFilter);
+  noMatches.hidden = !deckHasCards || cards.length + sideboard.length > 0;
 
   // Sorting before grouping keeps the chosen order within each category.
-  const groups = Map.groupBy(deck.cards.toSorted(compare), category);
+  const groups = Map.groupBy(cards.toSorted(compare), category);
   cardList.replaceChildren(
     ...CATEGORIES.filter((name) => groups.has(name)).flatMap((name) => [
       categoryHeading(name, groups.get(name)),
@@ -134,6 +143,15 @@ function render(state) {
 }
 
 const count = (cards) => cards.reduce((sum, c) => sum + c.quantity, 0);
+
+// Case- and accent-insensitive, so "seance" finds "Séance".
+const fold = (text) => text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+
+// Whether a card's name or type line contains the filter text.
+function matchesFilter(card) {
+  const query = fold(filter.value.trim());
+  return !query || fold(card.name).includes(query) || fold(card.typeLine ?? "").includes(query);
+}
 
 function categoryHeading(name, cards, extraClass = "") {
   const heading = document.createElement("li");
@@ -263,7 +281,20 @@ function cardRow(deck, card, board) {
   return item;
 }
 
-deckSelect.addEventListener("change", () => DeckStore.setActiveDeck(deckSelect.value));
+deckSelect.addEventListener("change", () => {
+  // Each deck starts unfiltered.
+  filter.value = "";
+  DeckStore.setActiveDeck(deckSelect.value);
+});
+
+filter.addEventListener("input", async () => render(await DeckStore.load()));
+filter.addEventListener("keydown", async (event) => {
+  if (event.key === "Escape" && filter.value) {
+    event.preventDefault(); // Clear the filter, not close the popup.
+    filter.value = "";
+    render(await DeckStore.load());
+  }
+});
 
 sort.addEventListener("change", async () => {
   localStorage.setItem("deckfall.sort", sort.value);
