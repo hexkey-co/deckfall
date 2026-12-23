@@ -114,6 +114,15 @@ function categoryHeading(name, cards) {
   return heading;
 }
 
+function rowButton(text, title, onClick) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = text;
+  button.title = title;
+  button.addEventListener("click", onClick);
+  return button;
+}
+
 function cardRow(deck, card) {
   const item = document.createElement("li");
 
@@ -129,19 +138,14 @@ function cardRow(deck, card) {
     name.target = "_blank";
   }
 
-  const minus = document.createElement("button");
-  minus.type = "button";
-  minus.textContent = "−";
-  minus.title = "Remove one copy";
-  minus.addEventListener("click", () => DeckStore.changeQuantity(deck.id, card.name, -1));
-
-  const remove = document.createElement("button");
-  remove.type = "button";
-  remove.textContent = "×";
-  remove.title = "Remove from deck";
-  remove.addEventListener("click", () => DeckStore.removeCard(deck.id, card.name));
-
-  item.append(quantity, name, manaCost(card.manaCost ?? ""), minus, remove);
+  item.append(
+    quantity,
+    name,
+    manaCost(card.manaCost ?? ""),
+    rowButton("+", "Add one copy", () => DeckStore.changeQuantity(deck.id, card.name, 1)),
+    rowButton("−", "Remove one copy", () => DeckStore.changeQuantity(deck.id, card.name, -1)),
+    rowButton("×", "Remove from deck", () => DeckStore.removeCard(deck.id, card.name)),
+  );
   return item;
 }
 
