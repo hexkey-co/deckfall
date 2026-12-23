@@ -95,26 +95,37 @@ function render(state) {
     return;
   }
 
-  const total = deck.cards.reduce((sum, c) => sum + c.quantity, 0);
-  summary.textContent = `${total} card${total === 1 ? "" : "s"}`;
-  empty.hidden = deck.cards.length > 0;
+  const sideboard = deck.sideboard ?? [];
+  const total = count(deck.cards);
+  // The total counts the main deck only, as deck sizes are usually given.
+  summary.textContent =
+    `${total} card${total === 1 ? "" : "s"}` + (sideboard.length ? ` · ${count(sideboard)} in sideboard` : "");
+  empty.hidden = deck.cards.length + sideboard.length > 0;
 
   // Sorting before grouping keeps the chosen order within each category.
   const groups = Map.groupBy(deck.cards.toSorted(compare), category);
   cardList.replaceChildren(
     ...CATEGORIES.filter((name) => groups.has(name)).flatMap((name) => [
       categoryHeading(name, groups.get(name)),
-      ...groups.get(name).map((card) => cardRow(deck, card)),
+      ...groups.get(name).map((card) => cardRow(deck, card, "cards")),
     ]),
+    ...(sideboard.length
+      ? [
+          categoryHeading("Sideboard", sideboard, "sideboard"),
+          ...sideboard.toSorted(compare).map((card) => cardRow(deck, card, "sideboard")),
+        ]
+      : []),
   );
 }
 
-function categoryHeading(name, cards) {
+const count = (cards) => cards.reduce((sum, c) => sum + c.quantity, 0);
+
+function categoryHeading(name, cards, extraClass = "") {
   const heading = document.createElement("li");
-  heading.className = "category";
-  const count = document.createElement("span");
-  count.textContent = cards.reduce((sum, c) => sum + c.quantity, 0);
-  heading.append(name, count);
+  heading.className = `category ${extraClass}`.trim();
+  const quantity = document.createElement("span");
+  quantity.textContent = count(cards);
+  heading.append(name, quantity);
   return heading;
 }
 
@@ -127,7 +138,8 @@ function rowButton(text, title, onClick) {
   return button;
 }
 
-function cardRow(deck, card) {
+// A row for a card on a board: "cards" for the main deck, or "sideboard".
+function cardRow(deck, card, board) {
   const item = document.createElement("li");
 
   const quantity = document.createElement("span");
@@ -146,9 +158,11 @@ function cardRow(deck, card) {
     quantity,
     name,
     manaCost(card.manaCost ?? ""),
-    rowButton("+", "Add one copy", () => DeckStore.changeQuantity(deck.id, card.name, 1)),
-    rowButton("−", "Remove one copy", () => DeckStore.changeQuantity(deck.id, card.name, -1)),
-    rowButton("×", "Remove from deck", () => DeckStore.removeCard(deck.id, card.name)),
+    rowButton("+", "Add one copy", () => DeckStore.changeQuantity(deck.id, card.name, 1, board)),
+    rowButton("−", "Remove one copy", () => DeckStore.changeQuantity(deck.id, card.name, -1, board)),
+    rowButton("×", `Remove from ${board === "sideboard" ? "sideboard" : "deck"}`, () =>
+      DeckStore.removeCard(deck.id, card.name, board),
+    ),
   );
   return item;
 }

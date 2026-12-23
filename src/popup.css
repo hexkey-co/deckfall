@@ -116,6 +116,13 @@ body.panel #cards {
   letter-spacing: 0.04em;
 }
 
+/* The sideboard follows the main deck's categories, set apart from them. */
+#cards li.category.sideboard {
+  margin-top: 12px;
+  border-bottom-color: #999;
+  color: #333;
+}
+
 .quantity {
   width: 2.5em;
   text-align: right;

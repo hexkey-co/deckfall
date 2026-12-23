@@ -1,7 +1,11 @@
 // Deck state shared by the content script and the popup, kept in
 // chrome.storage.local under one key:
 //
-//   { activeDeckId, decks: [{ id, name, cards: [{ id, name, manaCost, manaValue, typeLine, image, uri, quantity }] }] }
+//   { activeDeckId, decks: [{ id, name, cards: [entry], sideboard: [entry] }] }
+//   entry: { id, name, manaCost, manaValue, typeLine, image, uri, quantity }
+//
+// cards is the main deck. Decks saved before sideboards existed have no
+// sideboard property; boardOf treats it as empty.
 //
 // A deck holds one entry per card name, whatever the printing; id, image, and
 // uri come from the first printing added. manaCost is Scryfall's notation,
@@ -32,10 +36,20 @@ const DeckStore = (() => {
   }
 
   function newDeck(state, name) {
-    const deck = { id: crypto.randomUUID(), name, cards: [] };
+    const deck = { id: crypto.randomUUID(), name, cards: [], sideboard: [] };
     state.decks.push(deck);
     state.activeDeckId = deck.id;
     return deck;
+  }
+
+  // A deck's main deck ("cards") or sideboard ("sideboard") entries.
+  function boardOf(deck, board) {
+    return (deck[board] ??= []);
+  }
+
+  // Every entry in a deck, main deck first.
+  function allCards(deck) {
+    return [...deck.cards, ...(deck.sideboard ?? [])];
   }
 
   function activeDeck(state) {
@@ -73,6 +87,7 @@ const DeckStore = (() => {
   return {
     load,
     activeDeck,
+    allCards,
     DEFAULT_DECK_NAME,
     fetchDetails,
 
@@ -133,28 +148,30 @@ const DeckStore = (() => {
         for (const [key, value] of Object.entries(card)) entry[key] ??= value;
       }),
 
-    // Changes a card's quantity; the card leaves the deck at zero.
-    changeQuantity: (deckId, cardName, delta) =>
+    // Changes a card's quantity on a board ("cards" for the main deck, or
+    // "sideboard"); the card leaves that board at zero.
+    changeQuantity: (deckId, cardName, delta, board = "cards") =>
       update((s) => {
         const deck = s.decks.find((d) => d.id === deckId);
-        const entry = deck?.cards.find((c) => c.name === cardName);
+        const entries = deck && boardOf(deck, board);
+        const entry = entries?.find((c) => c.name === cardName);
         if (!entry) return;
         entry.quantity += delta;
-        if (entry.quantity <= 0) deck.cards = deck.cards.filter((c) => c !== entry);
+        if (entry.quantity <= 0) deck[board] = entries.filter((c) => c !== entry);
       }),
 
     // Applies a Map from Scryfall id to details, as fetchDetails returns.
     setDetails: (detailsById) =>
       update((s) => {
-        for (const card of s.decks.flatMap((d) => d.cards)) {
+        for (const card of s.decks.flatMap(allCards)) {
           if (detailsById.has(card.id)) Object.assign(card, detailsById.get(card.id));
         }
       }),
 
-    removeCard: (deckId, cardName) =>
+    removeCard: (deckId, cardName, board = "cards") =>
       update((s) => {
         const deck = s.decks.find((d) => d.id === deckId);
-        if (deck) deck.cards = deck.cards.filter((c) => c.name !== cardName);
+        if (deck) deck[board] = boardOf(deck, board).filter((c) => c.name !== cardName);
       }),
   };
 })();

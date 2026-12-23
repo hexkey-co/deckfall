@@ -4,7 +4,7 @@
 
 async function fillMissingDetails() {
   const state = await DeckStore.load();
-  const cards = state.decks.flatMap((d) => d.cards).filter(DeckStore.lacksDetails);
+  const cards = state.decks.flatMap(DeckStore.allCards).filter(DeckStore.lacksDetails);
   const missing = [...new Set(cards.map((c) => c.id))];
   if (missing.length === 0) {
     // Nothing to fetch, so clear any result left from an earlier load.
