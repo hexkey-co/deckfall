@@ -6,16 +6,30 @@ const summary = document.getElementById("summary");
 const cardList = document.getElementById("cards");
 const empty = document.getElementById("empty");
 const sort = document.getElementById("sort");
+const sortDirection = document.getElementById("sort-direction");
 
 // The sort order is a view preference, kept per browser rather than per deck.
 sort.value = localStorage.getItem("deckfall.sort") ?? "name";
+let descending = localStorage.getItem("deckfall.sortDirection") === "desc";
 
 const byName = (a, b) => a.name.localeCompare(b.name);
-const comparators = {
-  name: byName,
-  // Cards without a known mana value go last.
-  manaValue: (a, b) => (a.manaValue ?? Infinity) - (b.manaValue ?? Infinity) || byName(a, b),
-};
+
+// Compares two cards by the chosen field, in the chosen direction.
+function compare(a, b) {
+  const direction = descending ? -1 : 1;
+  if (sort.value === "name") return direction * byName(a, b);
+  // Cards without a known mana value go last in either direction, and cards
+  // with equal values stay in name order.
+  if ((a.manaValue == null) !== (b.manaValue == null)) return a.manaValue == null ? 1 : -1;
+  return direction * ((a.manaValue ?? 0) - (b.manaValue ?? 0)) || byName(a, b);
+}
+
+function renderSortDirection() {
+  sortDirection.textContent = descending ? "↓" : "↑";
+  sortDirection.title = descending ? "Descending; click for ascending" : "Ascending; click for descending";
+  sortDirection.setAttribute("aria-label", descending ? "Sort descending" : "Sort ascending");
+}
+renderSortDirection();
 
 // Categories in display order. A card with several types goes under the first
 // of these that it has, in TYPE_PRECEDENCE order, so an Artifact Creature is a
@@ -82,7 +96,7 @@ function render(state) {
   empty.hidden = deck.cards.length > 0;
 
   // Sorting before grouping keeps the chosen order within each category.
-  const groups = Map.groupBy(deck.cards.toSorted(comparators[sort.value]), category);
+  const groups = Map.groupBy(deck.cards.toSorted(compare), category);
   cardList.replaceChildren(
     ...CATEGORIES.filter((name) => groups.has(name)).flatMap((name) => [
       categoryHeading(name, groups.get(name)),
@@ -135,6 +149,13 @@ deckSelect.addEventListener("change", () => DeckStore.setActiveDeck(deckSelect.v
 
 sort.addEventListener("change", async () => {
   localStorage.setItem("deckfall.sort", sort.value);
+  render(await DeckStore.load());
+});
+
+sortDirection.addEventListener("click", async () => {
+  descending = !descending;
+  localStorage.setItem("deckfall.sortDirection", descending ? "desc" : "asc");
+  renderSortDirection();
   render(await DeckStore.load());
 });
 

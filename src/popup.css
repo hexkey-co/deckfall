@@ -74,6 +74,16 @@ button {
   margin: 0;
 }
 
+#sort-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+#sort-direction {
+  min-width: 26px;
+}
+
 #cards {
   margin: 0;
   padding: 0;

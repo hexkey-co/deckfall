@@ -23,13 +23,16 @@
 
     <div id="toolbar">
       <p id="summary"></p>
-      <label>
-        Sort by
-        <select id="sort">
-          <option value="name">Name</option>
-          <option value="manaValue">Mana cost</option>
-        </select>
-      </label>
+      <span id="sort-controls">
+        <label>
+          Sort by
+          <select id="sort">
+            <option value="name">Name</option>
+            <option value="manaValue">Mana cost</option>
+          </select>
+        </label>
+        <button id="sort-direction" type="button"></button>
+      </span>
     </div>
     <ul id="cards"></ul>
     <p id="empty" hidden>Click + on a card in Scryfall to add it to this deck.</p>
