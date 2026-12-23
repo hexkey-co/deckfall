@@ -1,11 +1,31 @@
-.card-grid-item[data-deckfall] {
+/* A card image that carries Deckfall's buttons: a search result, or the image
+   on a card page or in Full view. */
+.deckfall-host {
   position: relative;
+}
+
+/* Both buttons stack in the top-right corner of the art, below the title bar
+   and mana cost. */
+.deckfall-buttons {
+  position: absolute;
+  top: 13%;
+  right: 8%;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  max-width: 84%;
 }
 
 .deckfall-add {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   max-width: 100%;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 8px;
   border: none;
   border-radius: 999px;
   background: #5b3cc4;
@@ -13,56 +33,35 @@
   font: 600 14px/1 system-ui, sans-serif;
   cursor: pointer;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+  opacity: 0;
+  transition: opacity 0.1s;
 }
 
 .deckfall-add:hover {
   background: #4527a8;
 }
 
-.deckfall-add-grid {
-  position: absolute;
-  /* Top-right corner of the art, below the title bar and mana cost. */
-  top: 13%;
-  right: 8%;
-  z-index: 2;
-  min-width: 28px;
-  max-width: 84%;
-  height: 28px;
-  justify-content: center;
-  padding: 0 8px;
-  opacity: 0;
-  transition: opacity 0.1s;
-}
-
-.card-grid-item:hover .deckfall-add-grid,
-.deckfall-add-grid:focus-visible,
-.deckfall-add-grid.deckfall-in-deck {
+/* Buttons show while the card is hovered, and stay once the board holds the
+   card so its count is always visible. */
+.deckfall-host:hover .deckfall-add,
+.deckfall-add:focus-visible,
+.deckfall-add.deckfall-in-deck {
   opacity: 1;
 }
 
+/* The deck name stays folded until the button is hovered. */
 .deckfall-deck {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  margin-left: 6px;
-}
-
-/* In search results the deck name stays folded until the button is hovered. */
-.deckfall-add-grid .deckfall-deck {
   max-width: 0;
-  margin-left: 0;
   transition: max-width 0.15s, margin-left 0.15s;
 }
 
-.deckfall-add-grid:hover .deckfall-deck,
-.deckfall-add-grid:focus-visible .deckfall-deck {
+.deckfall-add:hover .deckfall-deck,
+.deckfall-add:focus-visible .deckfall-deck {
   max-width: 160px;
   margin-left: 6px;
-}
-
-.deckfall-add-profile {
-  margin-top: 8px;
-  padding: 8px 14px;
 }
 
 .deckfall-count:empty {
@@ -79,4 +78,20 @@
   color: #5b3cc4;
   font-size: 12px;
   text-align: center;
+}
+
+/* The sideboard button is outlined so it reads as the secondary action. */
+.deckfall-add[data-board="sideboard"] {
+  background: #fff;
+  color: #5b3cc4;
+  box-shadow: inset 0 0 0 2px #5b3cc4, 0 1px 4px rgba(0, 0, 0, 0.4);
+}
+
+.deckfall-add[data-board="sideboard"]:hover {
+  background: #ede8fb;
+}
+
+.deckfall-add[data-board="sideboard"] .deckfall-count {
+  background: #5b3cc4;
+  color: #fff;
 }

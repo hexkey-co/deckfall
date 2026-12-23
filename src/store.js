@@ -134,13 +134,15 @@ const DeckStore = (() => {
         s.activeDeckId = deckId;
       }),
 
-    // Adds one copy to the active deck, creating a deck if there is none.
-    addCard: (card) =>
+    // Adds one copy to a board of the active deck ("cards" for the main deck,
+    // or "sideboard"), creating a deck if there is none.
+    addCard: (card, board = "cards") =>
       update((s) => {
         const deck = activeDeck(s) ?? newDeck(s, DEFAULT_DECK_NAME);
-        const entry = deck.cards.find((c) => c.name === card.name);
+        const entries = boardOf(deck, board);
+        const entry = entries.find((c) => c.name === card.name);
         if (!entry) {
-          deck.cards.push({ ...card, quantity: 1 });
+          entries.push({ ...card, quantity: 1 });
           return;
         }
         entry.quantity += 1;

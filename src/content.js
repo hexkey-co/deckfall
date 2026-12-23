@@ -1,12 +1,13 @@
-// Adds a Deckfall button to every card on Scryfall search results and card
-// pages. Clicking it adds one copy of that card to the active deck; the badge
-// shows how many copies of the card, in any printing, the active deck holds.
-// The button names the active deck: on card pages always, and in search
-// results when hovered.
+// Adds two Deckfall buttons to every card on Scryfall search results and card
+// pages: one adds a copy of that card to the active deck's main deck, the
+// other to its sideboard. Each badge shows how many copies of the card, in any
+// printing, that board holds. The buttons sit on the card image, the same way
+// on every page, and name the active deck when hovered.
 
 const CARD_ID_IN_IMAGE = /\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\./;
 
-let activeCards = new Map(); // card name -> quantity in the active deck
+// Board ("cards" or "sideboard") -> card name -> quantity in the active deck.
+let quantities = { cards: new Map(), sideboard: new Map() };
 let deckName = DeckStore.DEFAULT_DECK_NAME; // the deck a click adds to
 
 // Scryfall titles card images "English Name (Set Name #123)", even for
@@ -15,21 +16,34 @@ function englishName(img) {
   return img?.title.replace(/\s*\([^()]*\)$/, "") || null;
 }
 
-function makeButton(card, extraClass) {
+// A button that adds the card to a board: "cards" or "sideboard".
+function makeButton(card, board) {
   const button = document.createElement("button");
   button.type = "button";
-  button.className = `deckfall-add ${extraClass}`;
+  button.className = "deckfall-add";
   button.dataset.cardName = card.name;
+  button.dataset.board = board;
   button.innerHTML =
-    '<span class="deckfall-plus">+</span><span class="deckfall-deck"></span><span class="deckfall-count"></span>';
+    '<span class="deckfall-plus"></span><span class="deckfall-deck"></span><span class="deckfall-count"></span>';
+  // "+ SB" tells the sideboard button apart while its deck name is folded.
+  button.querySelector(".deckfall-plus").textContent = board === "sideboard" ? "+ SB" : "+";
   button.addEventListener("click", async (event) => {
     event.preventDefault();
     event.stopPropagation();
     // Search results show only card images, so the rest comes from the API.
     const details = await DeckStore.fetchDetails([card.id]);
-    DeckStore.addCard({ ...card, ...details.get(card.id) });
+    DeckStore.addCard({ ...card, ...details.get(card.id) }, board);
   });
   return button;
+}
+
+// Puts both buttons on a card image's container.
+function addButtons(host, card) {
+  const buttons = document.createElement("div");
+  buttons.className = "deckfall-buttons";
+  buttons.append(makeButton(card, "cards"), makeButton(card, "sideboard"));
+  host.classList.add("deckfall-host");
+  host.append(buttons);
 }
 
 // Search results, sets, and other grid pages.
@@ -42,22 +56,22 @@ function decorateGridItem(item) {
     image: img?.src ?? null,
     uri: item.querySelector("a.card-grid-item-card")?.href ?? null,
   };
-  item.append(makeButton(card, "deckfall-add-grid"));
+  addButtons(item, card);
 }
 
-// A single card's page.
+// A single card's page, and each card in search results shown as Full.
 function decorateCardProfile(profile) {
-  const img = profile.querySelector(".card-image img.card");
+  const image = profile.querySelector(".card-image");
+  const img = image?.querySelector("img.card");
   const id = img?.src.match(CARD_ID_IN_IMAGE)?.[1];
-  const actions = profile.querySelector(".card-actions");
-  if (!id || !actions) return;
+  if (!id) return;
   const card = {
     id,
     name: englishName(img) ?? id,
     image: img.src,
     uri: location.origin + location.pathname,
   };
-  actions.append(makeButton(card, "deckfall-add-profile"));
+  addButtons(image, card);
 }
 
 function decorate(root) {
@@ -79,18 +93,20 @@ function setText(element, text) {
 
 function renderButtons() {
   for (const button of document.querySelectorAll(".deckfall-add")) {
-    const quantity = activeCards.get(button.dataset.cardName) ?? 0;
+    const sideboard = button.dataset.board === "sideboard";
+    const quantity = quantities[button.dataset.board].get(button.dataset.cardName) ?? 0;
     setText(button.querySelector(".deckfall-count"), quantity > 0 ? String(quantity) : "");
-    const profile = button.classList.contains("deckfall-add-profile");
-    setText(button.querySelector(".deckfall-deck"), profile ? `Add to ${deckName}` : deckName);
-    if (button.title !== `Add to ${deckName}`) button.title = `Add to ${deckName}`;
+    const title = sideboard ? `Add to the ${deckName} sideboard` : `Add to ${deckName}`;
+    setText(button.querySelector(".deckfall-deck"), deckName);
+    if (button.title !== title) button.title = title;
     button.classList.toggle("deckfall-in-deck", quantity > 0);
   }
 }
 
 function setState(state) {
   const deck = DeckStore.activeDeck(state);
-  activeCards = new Map((deck?.cards ?? []).map((c) => [c.name, c.quantity]));
+  const counts = (entries) => new Map((entries ?? []).map((c) => [c.name, c.quantity]));
+  quantities = { cards: counts(deck?.cards), sideboard: counts(deck?.sideboard) };
   deckName = deck?.name ?? DeckStore.DEFAULT_DECK_NAME;
   renderButtons();
 }
