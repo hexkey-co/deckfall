@@ -67,7 +67,7 @@ function category(card) {
   return TYPE_PRECEDENCE.find(([type]) => types.includes(type))?.[1] ?? "Other";
 }
 
-// The same page serves the toolbar popup and Firefox's sidebar (?panel).
+// The same page serves the toolbar popup and the side panel (?panel).
 document.body.classList.toggle("panel", new URLSearchParams(location.search).has("panel"));
 
 // Renders "{2}{W/U} // {R}" as Scryfall's symbol images, keeping " // ".
