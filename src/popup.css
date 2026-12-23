@@ -81,6 +81,41 @@ body:not(.panel) {
   background: rgba(0, 0, 0, 0.06);
 }
 
+/* The new-deck dialog, centered near the top so it clears the deck list. */
+#new-deck-dialog {
+  width: min(300px, calc(100vw - 48px));
+  margin-top: 48px;
+  padding: 16px;
+  border: none;
+  border-radius: 10px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.25);
+}
+
+#new-deck-dialog::backdrop {
+  background: rgba(30, 20, 60, 0.35);
+}
+
+#new-deck-form {
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+}
+
+#new-deck-form h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+#new-deck-name {
+  flex: none;
+}
+
+.dialog-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
 #deck-actions {
   display: flex;
   gap: 6px;

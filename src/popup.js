@@ -10,7 +10,8 @@ const importForm = document.getElementById("import-form");
 const importText = document.getElementById("import-text");
 const importName = document.getElementById("import-name");
 const importStatus = document.getElementById("import-status");
-const newDeckForm = document.getElementById("new-deck");
+const newDeckDialog = document.getElementById("new-deck-dialog");
+const newDeckForm = document.getElementById("new-deck-form");
 const newDeckName = document.getElementById("new-deck-name");
 const summary = document.getElementById("summary");
 const cardList = document.getElementById("cards");
@@ -310,10 +311,27 @@ deleteDeck.addEventListener("click", async () => {
   if (deck && confirm(`Delete "${deck.name}"?`)) DeckStore.deleteDeck(deck.id);
 });
 
-newDeckForm.addEventListener("submit", (event) => {
-  event.preventDefault();
-  DeckStore.createDeck(newDeckName.value.trim() || "Untitled deck");
+// "+ New" asks for a name in a dialog; creating the deck makes it active.
+document.getElementById("new-deck").addEventListener("click", () => {
   newDeckForm.reset();
+  newDeckDialog.showModal();
+  newDeckName.focus();
+});
+
+newDeckForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const name = newDeckName.value.trim();
+  if (!name) return;
+  await DeckStore.createDeck(name);
+  newDeckDialog.close();
+});
+
+document.getElementById("new-deck-cancel").addEventListener("click", () => newDeckDialog.close());
+newDeckDialog.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") {
+    event.preventDefault(); // Close the dialog, not the popup.
+    newDeckDialog.close();
+  }
 });
 
 // Export copies the deck as "4 Lightning Bolt" lines, followed by a blank line,

@@ -14,6 +14,7 @@
 
     <header>
       <select id="deck-select" aria-label="Active deck"></select>
+      <button id="new-deck" type="button" title="Create a new deck">+ New</button>
       <button id="rename-deck" type="button" title="Rename this deck">Rename</button>
       <button id="delete-deck" class="danger" type="button" title="Delete this deck">Delete</button>
     </header>
@@ -24,10 +25,16 @@
       <button id="rename-cancel" type="button">Cancel</button>
     </form>
 
-    <form id="new-deck">
-      <input id="new-deck-name" placeholder="New deck name" required />
-      <button type="submit">Create</button>
-    </form>
+    <dialog id="new-deck-dialog" aria-labelledby="new-deck-title">
+      <form id="new-deck-form">
+        <h2 id="new-deck-title">New deck</h2>
+        <input id="new-deck-name" placeholder="Deck name" aria-label="Deck name" required />
+        <div class="dialog-buttons">
+          <button id="new-deck-cancel" type="button">Cancel</button>
+          <button type="submit">Create</button>
+        </div>
+      </form>
+    </dialog>
 
     <div id="deck-actions">
       <button id="export-deck" type="button" disabled title="Copy this deck to the clipboard as a list">Export</button>
