@@ -17,6 +17,28 @@ const comparators = {
   manaValue: (a, b) => (a.manaValue ?? Infinity) - (b.manaValue ?? Infinity) || byName(a, b),
 };
 
+// Categories in display order. A card with several types goes under the first
+// of these that it has, in TYPE_PRECEDENCE order, so an Artifact Creature is a
+// creature and an Artifact Land is a land. Two-faced cards use the front face.
+const CATEGORIES = ["Creatures", "Planeswalkers", "Battles", "Artifacts", "Enchantments", "Instants", "Sorceries", "Lands", "Other", "Unknown"];
+const TYPE_PRECEDENCE = [
+  ["Creature", "Creatures"],
+  ["Planeswalker", "Planeswalkers"],
+  ["Battle", "Battles"],
+  ["Land", "Lands"],
+  ["Artifact", "Artifacts"],
+  ["Enchantment", "Enchantments"],
+  ["Instant", "Instants"],
+  ["Sorcery", "Sorceries"],
+];
+
+function category(card) {
+  if (card.typeLine == null) return "Unknown"; // Details not fetched yet.
+  // Supertypes and types come before the "—" that starts the subtypes.
+  const types = card.typeLine.split(" // ")[0].split(" — ")[0].split(" ");
+  return TYPE_PRECEDENCE.find(([type]) => types.includes(type))?.[1] ?? "Other";
+}
+
 // The same page serves the toolbar popup and Firefox's sidebar (?panel).
 document.body.classList.toggle("panel", new URLSearchParams(location.search).has("panel"));
 
@@ -59,38 +81,54 @@ function render(state) {
   summary.textContent = `${total} card${total === 1 ? "" : "s"}`;
   empty.hidden = deck.cards.length > 0;
 
+  // Sorting before grouping keeps the chosen order within each category.
+  const groups = Map.groupBy(deck.cards.toSorted(comparators[sort.value]), category);
   cardList.replaceChildren(
-    ...deck.cards.toSorted(comparators[sort.value]).map((card) => {
-      const item = document.createElement("li");
-
-      const quantity = document.createElement("span");
-      quantity.className = "quantity";
-      quantity.textContent = `${card.quantity}×`;
-
-      const name = document.createElement(card.uri ? "a" : "span");
-      name.className = "name";
-      name.textContent = card.name;
-      if (card.uri) {
-        name.href = card.uri;
-        name.target = "_blank";
-      }
-
-      const minus = document.createElement("button");
-      minus.type = "button";
-      minus.textContent = "−";
-      minus.title = "Remove one copy";
-      minus.addEventListener("click", () => DeckStore.changeQuantity(deck.id, card.name, -1));
-
-      const remove = document.createElement("button");
-      remove.type = "button";
-      remove.textContent = "×";
-      remove.title = "Remove from deck";
-      remove.addEventListener("click", () => DeckStore.removeCard(deck.id, card.name));
-
-      item.append(quantity, name, manaCost(card.manaCost ?? ""), minus, remove);
-      return item;
-    }),
+    ...CATEGORIES.filter((name) => groups.has(name)).flatMap((name) => [
+      categoryHeading(name, groups.get(name)),
+      ...groups.get(name).map((card) => cardRow(deck, card)),
+    ]),
   );
+}
+
+function categoryHeading(name, cards) {
+  const heading = document.createElement("li");
+  heading.className = "category";
+  const count = document.createElement("span");
+  count.textContent = cards.reduce((sum, c) => sum + c.quantity, 0);
+  heading.append(name, count);
+  return heading;
+}
+
+function cardRow(deck, card) {
+  const item = document.createElement("li");
+
+  const quantity = document.createElement("span");
+  quantity.className = "quantity";
+  quantity.textContent = `${card.quantity}×`;
+
+  const name = document.createElement(card.uri ? "a" : "span");
+  name.className = "name";
+  name.textContent = card.name;
+  if (card.uri) {
+    name.href = card.uri;
+    name.target = "_blank";
+  }
+
+  const minus = document.createElement("button");
+  minus.type = "button";
+  minus.textContent = "−";
+  minus.title = "Remove one copy";
+  minus.addEventListener("click", () => DeckStore.changeQuantity(deck.id, card.name, -1));
+
+  const remove = document.createElement("button");
+  remove.type = "button";
+  remove.textContent = "×";
+  remove.title = "Remove from deck";
+  remove.addEventListener("click", () => DeckStore.removeCard(deck.id, card.name));
+
+  item.append(quantity, name, manaCost(card.manaCost ?? ""), minus, remove);
+  return item;
 }
 
 deckSelect.addEventListener("change", () => DeckStore.setActiveDeck(deckSelect.value));

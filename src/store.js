@@ -1,11 +1,12 @@
 // Deck state shared by the content script and the popup, kept in
 // chrome.storage.local under one key:
 //
-//   { activeDeckId, decks: [{ id, name, cards: [{ id, name, manaCost, manaValue, image, uri, quantity }] }] }
+//   { activeDeckId, decks: [{ id, name, cards: [{ id, name, manaCost, manaValue, typeLine, image, uri, quantity }] }] }
 //
 // A deck holds one entry per card name, whatever the printing; id, image, and
 // uri come from the first printing added. manaCost is Scryfall's notation,
-// such as "{1}{R} // {R}", and manaValue its number, such as 2; both are
+// such as "{1}{R} // {R}", manaValue its number, such as 2, and typeLine the
+// card's types, such as "Creature — Human Wizard // Instant". All three are
 // missing when the API could not be reached.
 
 const DeckStore = (() => {
@@ -57,6 +58,7 @@ const DeckStore = (() => {
           found.set(data.id, {
             manaCost: data.mana_cost ?? data.card_faces?.[0]?.mana_cost ?? "",
             manaValue: data.cmc ?? data.card_faces?.[0]?.cmc ?? null,
+            typeLine: data.type_line ?? data.card_faces?.[0]?.type_line ?? null,
           });
         }
       } catch {
@@ -72,7 +74,7 @@ const DeckStore = (() => {
     fetchDetails,
 
     // Whether a saved card lacks details that fetchDetails provides.
-    lacksDetails: (card) => card.manaValue == null,
+    lacksDetails: (card) => card.manaValue == null || card.typeLine == null,
 
     // The background fetch of missing details, for the deck view to show:
     // { state: "fetching" | "done" | "failed", total, failed }, or null.
