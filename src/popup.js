@@ -5,6 +5,7 @@ const renameForm = document.getElementById("rename-form");
 const renameInput = document.getElementById("rename-input");
 const header = document.querySelector("header");
 const exportDeck = document.getElementById("export-deck");
+let deckHasCards = false;
 const importForm = document.getElementById("import-form");
 const importText = document.getElementById("import-text");
 const importName = document.getElementById("import-name");
@@ -93,7 +94,9 @@ function render(state) {
     ...state.decks.map((d) => new Option(d.name, d.id, false, d.id === state.activeDeckId)),
   );
   deckSelect.disabled = renameDeck.disabled = deleteDeck.disabled = !deck;
-  exportDeck.disabled = !deck || DeckStore.allCards(deck).length === 0;
+  deckHasCards = Boolean(deck) && DeckStore.allCards(deck).length > 0;
+  exportDeck.disabled = !deckHasCards;
+  refreshDeck.disabled = fetching || !deckHasCards;
 
   if (!deck) {
     summary.textContent = "No decks yet. Create one, or add a card and a deck is made for you.";
@@ -361,20 +364,31 @@ importForm.addEventListener("submit", async (event) => {
 });
 
 const fetchStatus = document.getElementById("fetch-status");
+const retryFetch = document.getElementById("retry-fetch");
+const dismissFetch = document.getElementById("dismiss-fetch");
+const refreshDeck = document.getElementById("refresh-deck");
+let fetching = false;
 
 function renderFetchStatus(status) {
+  fetching = status?.state === "fetching";
+  refreshDeck.disabled = fetching || !deckHasCards;
   fetchStatus.hidden = !status;
   if (!status) return;
   fetchStatus.classList.toggle("failed", status.state === "failed");
   fetchStatus.querySelector("span").textContent = {
     fetching: `Fetching details for ${cardCount(status.total)} from Scryfall…`,
     done: `Updated details for ${cardCount(status.total)}.`,
-    failed: `Could not get details for ${cardCount(status.failed)} from Scryfall. Deckfall tries again next time it loads.`,
+    failed: `Could not get details for ${cardCount(status.failed)} from Scryfall.`,
   }[status.state];
-  fetchStatus.querySelector("button").hidden = status.state === "fetching";
+  retryFetch.hidden = status.state !== "failed";
+  dismissFetch.hidden = fetching;
 }
 
-fetchStatus.querySelector("button").addEventListener("click", () => DeckStore.setFetchStatus(null));
+// The background script does the fetching, so it finishes even if the popup
+// closes; the banner follows its progress.
+retryFetch.addEventListener("click", () => chrome.runtime.sendMessage("retry"));
+refreshDeck.addEventListener("click", () => chrome.runtime.sendMessage("refresh"));
+dismissFetch.addEventListener("click", () => DeckStore.setFetchStatus(null));
 
 DeckStore.load().then(render);
 DeckStore.onChange(render);

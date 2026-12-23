@@ -8,7 +8,8 @@
   <body>
     <p id="fetch-status" class="notice" role="status" hidden>
       <span></span>
-      <button type="button" title="Dismiss">×</button>
+      <button id="retry-fetch" class="notice-action" type="button">Retry</button>
+      <button id="dismiss-fetch" type="button" title="Dismiss">×</button>
     </p>
 
     <header>
@@ -29,8 +30,11 @@
     </form>
 
     <div id="deck-actions">
-      <button id="export-deck" type="button" title="Copy this deck to the clipboard as a list">Export</button>
+      <button id="export-deck" type="button" disabled title="Copy this deck to the clipboard as a list">Export</button>
       <button id="import-deck" type="button" title="Create a deck from a pasted list">Import</button>
+      <button id="refresh-deck" type="button" disabled title="Fetch every card's details in this deck again from Scryfall">
+        Refresh
+      </button>
     </div>
 
     <form id="import-form" hidden>

@@ -36,6 +36,13 @@ body.panel {
   flex: 1;
 }
 
+.notice .notice-action {
+  padding: 2px 8px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  font-size: 13px;
+}
+
 .notice button {
   border: none;
   background: none;

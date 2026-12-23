@@ -1,24 +1,41 @@
-// Each time the extension loads, fetch details that saved cards lack, such as
-// cards added before Deckfall stored them or while Scryfall was unreachable.
-// The deck view shows the fetch's progress and result.
+// Fetches card details from Scryfall and records the fetch's progress and
+// result for the deck view to show. It runs here rather than in the deck view
+// so that closing the popup does not cut a fetch short.
+//
+// Each time the extension loads, it fetches the details saved cards lack, such
+// as cards added before Deckfall stored them or while Scryfall was
+// unreachable. The deck view asks for the same fetch again (Retry) or for
+// fresh details of every card in the active deck (Refresh).
 
-async function fillMissingDetails() {
-  const state = await DeckStore.load();
-  const cards = state.decks.flatMap(DeckStore.allCards).filter(DeckStore.lacksDetails);
-  const missing = [...new Set(cards.map((c) => c.id))];
-  if (missing.length === 0) {
-    // Nothing to fetch, so clear any result left from an earlier load.
+async function fetchFor(cards) {
+  const ids = [...new Set(cards.map((c) => c.id))];
+  if (ids.length === 0) {
+    // Nothing to fetch, so clear any result left from an earlier fetch.
     await DeckStore.setFetchStatus(null);
     return;
   }
 
-  await DeckStore.setFetchStatus({ state: "fetching", total: missing.length, failed: 0 });
-  const found = await DeckStore.fetchDetails(missing);
+  await DeckStore.setFetchStatus({ state: "fetching", total: ids.length, failed: 0 });
+  const found = await DeckStore.fetchDetails(ids);
   if (found.size > 0) await DeckStore.setDetails(found);
 
-  const failed = missing.length - found.size;
-  await DeckStore.setFetchStatus({ state: failed ? "failed" : "done", total: missing.length, failed });
+  const failed = ids.length - found.size;
+  await DeckStore.setFetchStatus({ state: failed ? "failed" : "done", total: ids.length, failed });
+}
+
+async function fillMissingDetails() {
+  const state = await DeckStore.load();
+  await fetchFor(state.decks.flatMap(DeckStore.allCards).filter(DeckStore.lacksDetails));
+}
+
+async function refreshActiveDeck() {
+  const deck = DeckStore.activeDeck(await DeckStore.load());
+  if (deck) await fetchFor(DeckStore.allCards(deck));
 }
 
 chrome.runtime.onStartup.addListener(fillMissingDetails);
 chrome.runtime.onInstalled.addListener(fillMissingDetails);
+chrome.runtime.onMessage.addListener((message) => {
+  if (message === "retry") fillMissingDetails();
+  if (message === "refresh") refreshActiveDeck();
+});
