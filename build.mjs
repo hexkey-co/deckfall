@@ -1,16 +1,17 @@
 // Builds Deckfall into dist/firefox and dist/chrome. With --watch, builds
 // again whenever a file in src changes.
 //
-// esbuild bundles each entry script with the modules it imports, since
-// content scripts cannot load modules. src/manifest.json is Firefox's
-// manifest; Chrome's swaps Firefox's background scripts and sidebar for a
-// service worker and Chrome's side panel, as each browser warns about the
-// other's keys.
+// esbuild compiles the TypeScript, without checking types (`npm run
+// typecheck` does that), and bundles each entry script with the modules it
+// imports, since content scripts cannot load modules. src/manifest.json is
+// Firefox's manifest; Chrome's swaps Firefox's background scripts and sidebar
+// for a service worker and Chrome's side panel, as each browser warns about
+// the other's keys.
 
 import * as esbuild from "esbuild";
 import fs from "node:fs";
 
-const ENTRIES = { background: "src/background.js", content: "src/content.js", popup: "src/popup/main.js" };
+const ENTRIES = { background: "src/background.ts", content: "src/content.ts", popup: "src/popup/main.ts" };
 const STATIC = ["src/popup/popup.html", "src/popup/popup.css", "src/content.css"];
 
 const manifests = {
@@ -53,7 +54,7 @@ for (const browser of Object.keys(manifests)) {
 if (watch) {
   // esbuild only watches the scripts it bundles, so rebuild for the rest.
   fs.watch("src", { recursive: true }, (_, file) => {
-    if (file && !file.endsWith(".js")) for (const context of contexts) context.rebuild();
+    if (file && !file.endsWith(".ts")) for (const context of contexts) context.rebuild();
   });
 } else {
   for (const context of contexts) await context.dispose();

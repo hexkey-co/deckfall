@@ -14,62 +14,96 @@
 // card's types, such as "Creature — Human Wizard // Instant". All three are
 // missing when the API could not be reached.
 
+// A card as Scryfall describes it. The details are missing for cards added
+// while Scryfall's API could not be reached.
+export interface Card extends Partial<CardDetails> {
+  id: string; // Scryfall's id of the printing first added
+  name: string;
+  image?: string | null;
+  uri?: string | null; // the card's page on Scryfall
+}
+
+export interface CardDetails {
+  manaCost: string;
+  manaValue: number | null;
+  typeLine: string | null;
+}
+
+// A card in a deck, with the number of copies.
+export interface Entry extends Card {
+  quantity: number;
+}
+
+export interface Deck {
+  id: string;
+  name: string;
+  cards: Entry[];
+  sideboard?: Entry[];
+}
+
+export interface State {
+  activeDeckId: string | null;
+  decks: Deck[];
+}
+
+export type Board = "cards" | "sideboard";
+
 // The deck that adding a card creates when there is none.
 export const DEFAULT_DECK_NAME = "My deck";
 
-export const emptyState = () => ({ activeDeckId: null, decks: [] });
+export const emptyState = (): State => ({ activeDeckId: null, decks: [] });
 
-export function activeDeck(state) {
+export function activeDeck(state: State): Deck | null {
   return state.decks.find((d) => d.id === state.activeDeckId) ?? null;
 }
 
-const findDeck = (state, deckId) => state.decks.find((d) => d.id === deckId);
+const findDeck = (state: State, deckId: string) => state.decks.find((d) => d.id === deckId);
 
 // A deck's entries on one board.
-export function boardOf(deck, board) {
+export function boardOf(deck: Deck, board: Board): Entry[] {
   return (deck[board] ??= []);
 }
 
 // Every entry in a deck, main deck first.
-export function allCards(deck) {
+export function allCards(deck: Deck): Entry[] {
   return [...deck.cards, ...(deck.sideboard ?? [])];
 }
 
 // The number of cards in a list of entries, counting every copy.
-export const count = (cards) => cards.reduce((sum, c) => sum + c.quantity, 0);
+export const count = (cards: Entry[]) => cards.reduce((sum, c) => sum + c.quantity, 0);
 
 // Whether a saved card lacks the details Scryfall's API provides.
-export const lacksDetails = (card) => card.manaValue == null || card.typeLine == null;
+export const lacksDetails = (card: Card) => card.manaValue == null || card.typeLine == null;
 
 // Adds an empty deck and makes it the active deck.
-export function createDeck(state, name) {
-  const deck = { id: crypto.randomUUID(), name, cards: [], sideboard: [] };
+export function createDeck(state: State, name: string): Deck {
+  const deck: Deck = { id: crypto.randomUUID(), name, cards: [], sideboard: [] };
   state.decks.push(deck);
   state.activeDeckId = deck.id;
   return deck;
 }
 
 // Adds a deck holding the given entries and makes it the active deck.
-export function importDeck(state, name, cards, sideboard) {
+export function importDeck(state: State, name: string, cards: Entry[], sideboard: Entry[]) {
   Object.assign(createDeck(state, name), { cards, sideboard });
 }
 
-export function deleteDeck(state, deckId) {
+export function deleteDeck(state: State, deckId: string) {
   state.decks = state.decks.filter((d) => d.id !== deckId);
   if (state.activeDeckId === deckId) state.activeDeckId = state.decks[0]?.id ?? null;
 }
 
-export function renameDeck(state, deckId, name) {
+export function renameDeck(state: State, deckId: string, name: string) {
   const deck = findDeck(state, deckId);
   if (deck) deck.name = name;
 }
 
-export function setActiveDeck(state, deckId) {
+export function setActiveDeck(state: State, deckId: string) {
   state.activeDeckId = deckId;
 }
 
 // Adds one copy to a board of the active deck, creating a deck if there is none.
-export function addCard(state, card, board = "cards") {
+export function addCard(state: State, card: Card, board: Board = "cards") {
   const deck = activeDeck(state) ?? createDeck(state, DEFAULT_DECK_NAME);
   const entries = boardOf(deck, board);
   const entry = entries.find((c) => c.name === card.name);
@@ -79,14 +113,16 @@ export function addCard(state, card, board = "cards") {
   }
   entry.quantity += 1;
   // Fill in details the entry lacks, such as when it was added offline.
-  for (const [key, value] of Object.entries(card)) entry[key] ??= value;
+  const missing = Object.entries(card).filter(([key]) => entry[key as keyof Card] == null);
+  Object.assign(entry, Object.fromEntries(missing));
 }
 
 // Changes a card's quantity on a board; the card leaves that board at zero.
-export function changeQuantity(state, deckId, cardName, delta, board = "cards") {
+export function changeQuantity(state: State, deckId: string, cardName: string, delta: number, board: Board = "cards") {
   const deck = findDeck(state, deckId);
-  const entries = deck && boardOf(deck, board);
-  const entry = entries?.find((c) => c.name === cardName);
+  if (!deck) return;
+  const entries = boardOf(deck, board);
+  const entry = entries.find((c) => c.name === cardName);
   if (!entry) return;
   entry.quantity += delta;
   if (entry.quantity <= 0) deck[board] = entries.filter((c) => c !== entry);
@@ -94,10 +130,11 @@ export function changeQuantity(state, deckId, cardName, delta, board = "cards") 
 
 // Moves one copy of a card between boards, merging into any entry already on
 // the target board.
-export function moveCard(state, deckId, cardName, from, to) {
+export function moveCard(state: State, deckId: string, cardName: string, from: Board, to: Board) {
   const deck = findDeck(state, deckId);
-  const source = deck && boardOf(deck, from);
-  const entry = source?.find((c) => c.name === cardName);
+  if (!deck) return;
+  const source = boardOf(deck, from);
+  const entry = source.find((c) => c.name === cardName);
   if (!entry) return;
   const target = boardOf(deck, to);
   const existing = target.find((c) => c.name === cardName);
@@ -107,14 +144,14 @@ export function moveCard(state, deckId, cardName, from, to) {
   if (entry.quantity <= 0) deck[from] = source.filter((c) => c !== entry);
 }
 
-export function removeCard(state, deckId, cardName, board = "cards") {
+export function removeCard(state: State, deckId: string, cardName: string, board: Board = "cards") {
   const deck = findDeck(state, deckId);
   if (deck) deck[board] = boardOf(deck, board).filter((c) => c.name !== cardName);
 }
 
 // Applies a Map from Scryfall id to details, as scryfall.fetchDetails returns,
 // to every entry of that card in every deck.
-export function setDetails(state, detailsById) {
+export function setDetails(state: State, detailsById: Map<string, CardDetails>) {
   for (const card of state.decks.flatMap(allCards)) {
     if (detailsById.has(card.id)) Object.assign(card, detailsById.get(card.id));
   }

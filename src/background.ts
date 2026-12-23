@@ -7,11 +7,11 @@
 // unreachable. The deck view asks for the same fetch again ("retry") or for
 // fresh details of every card in the active deck ("refresh").
 
-import { activeDeck, allCards, lacksDetails, setDetails } from "./deck.js";
+import { activeDeck, allCards, type Card, lacksDetails, setDetails } from "./deck.js";
 import { fetchDetails } from "./scryfall.js";
 import * as store from "./store.js";
 
-async function fetchFor(cards) {
+async function fetchFor(cards: Card[]) {
   const ids = [...new Set(cards.map((c) => c.id))];
   if (ids.length === 0) {
     // Nothing to fetch, so clear any result left from an earlier fetch.

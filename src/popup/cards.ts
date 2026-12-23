@@ -1,8 +1,12 @@
 // How the deck view groups, orders, filters, and counts cards. Nothing here
 // touches the page.
 
+import type { Card } from "../deck.js";
+
 // "1 card", "2 cards".
-export const cardCount = (n) => `${n} card${n === 1 ? "" : "s"}`;
+export const cardCount = (n: number) => `${n} card${n === 1 ? "" : "s"}`;
+
+export type SortField = "name" | "manaValue";
 
 // Categories in display order. A card with several types goes under the first
 // of these that it has, in TYPE_PRECEDENCE order, so an Artifact Creature is a
@@ -19,7 +23,7 @@ export const CATEGORIES = [
   "Other",
   "Unknown",
 ];
-const TYPE_PRECEDENCE = [
+const TYPE_PRECEDENCE: [type: string, category: string][] = [
   ["Creature", "Creatures"],
   ["Planeswalker", "Planeswalkers"],
   ["Battle", "Battles"],
@@ -30,19 +34,19 @@ const TYPE_PRECEDENCE = [
   ["Sorcery", "Sorceries"],
 ];
 
-export function category(card) {
+export function category(card: Card): string {
   if (card.typeLine == null) return "Unknown"; // Details not fetched yet.
   // Supertypes and types come before the "—" that starts the subtypes.
   const types = card.typeLine.split(" // ")[0].split(" — ")[0].split(" ");
   return TYPE_PRECEDENCE.find(([type]) => types.includes(type))?.[1] ?? "Other";
 }
 
-const byName = (a, b) => a.name.localeCompare(b.name);
+const byName = (a: Card, b: Card) => a.name.localeCompare(b.name);
 
 // A comparator for cards by "name" or "manaValue", in either direction.
-export function compareBy(field, descending) {
+export function compareBy(field: SortField, descending: boolean) {
   const direction = descending ? -1 : 1;
-  return (a, b) => {
+  return (a: Card, b: Card) => {
     if (field === "name") return direction * byName(a, b);
     // Cards without a known mana value go last in either direction, and cards
     // with equal values stay in name order.
@@ -52,11 +56,11 @@ export function compareBy(field, descending) {
 }
 
 // Case- and accent-insensitive, so "seance" finds "Séance".
-const fold = (text) => text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+const fold = (text: string) => text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 
 // Whether a card's name or type line contains the filter text; any card
 // matches an empty filter.
-export function matchesFilter(card, filterText) {
+export function matchesFilter(card: Card, filterText: string) {
   const query = fold(filterText.trim());
   return !query || fold(card.name).includes(query) || fold(card.typeLine ?? "").includes(query);
 }

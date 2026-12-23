@@ -1,26 +1,39 @@
 // The active deck's cards: the summary line, the sort and filter controls,
 // and one row per card, grouped by category with the sideboard last.
 
-import { activeDeck, allCards, changeQuantity, count, moveCard, removeCard } from "../deck.js";
+import {
+  activeDeck,
+  allCards,
+  type Board,
+  changeQuantity,
+  count,
+  type Deck,
+  type Entry,
+  moveCard,
+  removeCard,
+  type State,
+} from "../deck.js";
 import { symbolUrl } from "../scryfall.js";
 import * as store from "../store.js";
-import { cardCount, CATEGORIES, category, compareBy, matchesFilter } from "./cards.js";
+import { cardCount, CATEGORIES, category, compareBy, matchesFilter, type SortField } from "./cards.js";
+import { byId } from "./dom.js";
 import { attachPreview, hidePreview } from "./preview.js";
 
-const toolbar = document.getElementById("toolbar");
-const summary = document.getElementById("summary");
-const cardList = document.getElementById("cards");
-const empty = document.getElementById("empty");
-const sort = document.getElementById("sort");
-const sortDirection = document.getElementById("sort-direction");
-const filter = document.getElementById("filter");
-const noMatches = document.getElementById("no-matches");
+const toolbar = byId("toolbar");
+const summary = byId("summary");
+const cardList = byId<HTMLUListElement>("cards");
+const empty = byId("empty");
+const sort = byId<HTMLSelectElement>("sort");
+const sortDirection = byId<HTMLButtonElement>("sort-direction");
+const filter = byId<HTMLInputElement>("filter");
+const noMatches = byId("no-matches");
 
 // The last state rendered, to render again when the sort or filter changes.
-let current = null;
+let current: State | null = null;
 
 // The sort order is a view preference, kept per browser rather than per deck.
 sort.value = localStorage.getItem("deckfall.sort") ?? "name";
+const sortField = () => sort.value as SortField;
 let descending = localStorage.getItem("deckfall.sortDirection") === "desc";
 
 function renderSortDirection() {
@@ -30,7 +43,7 @@ function renderSortDirection() {
 }
 renderSortDirection();
 
-export function renderList(state) {
+export function renderList(state: State) {
   current = state;
   const deck = activeDeck(state);
   // Redrawing replaces the hovered row without a mouseleave.
@@ -59,13 +72,13 @@ export function renderList(state) {
   noMatches.hidden = !hasCards || cards.length + sideboard.length > 0;
 
   // Sorting before grouping keeps the chosen order within each category.
-  const compare = compareBy(sort.value, descending);
+  const compare = compareBy(sortField(), descending);
   const groups = Map.groupBy(cards.toSorted(compare), category);
   cardList.replaceChildren(
-    ...CATEGORIES.filter((name) => groups.has(name)).flatMap((name) => [
-      categoryHeading(name, groups.get(name)),
-      ...groups.get(name).map((card) => cardRow(deck, card, "cards")),
-    ]),
+    ...CATEGORIES.flatMap((name) => {
+      const group = groups.get(name);
+      return group ? [categoryHeading(name, group), ...group.map((card) => cardRow(deck, card, "cards"))] : [];
+    }),
     ...(sideboard.length
       ? [
           categoryHeading("Sideboard", sideboard, "sideboard"),
@@ -80,17 +93,17 @@ export function clearFilter() {
   filter.value = "";
 }
 
-function categoryHeading(name, cards, extraClass = "") {
+function categoryHeading(name: string, cards: Entry[], extraClass = "") {
   const heading = document.createElement("li");
   heading.className = `category ${extraClass}`.trim();
   const quantity = document.createElement("span");
-  quantity.textContent = count(cards);
+  quantity.textContent = String(count(cards));
   heading.append(name, quantity);
   return heading;
 }
 
 // Renders "{2}{W/U} // {R}" as Scryfall's symbol images, keeping " // ".
-function manaCost(cost) {
+function manaCost(cost: string) {
   const span = document.createElement("span");
   span.className = "mana";
   for (const part of cost.split(/(\{[^}]+\}| \/\/ )/).filter(Boolean)) {
@@ -109,7 +122,7 @@ function manaCost(cost) {
   return span;
 }
 
-function rowButton(text, title, onClick, className = "") {
+function rowButton(text: string, title: string, onClick: () => void, className = "") {
   const button = document.createElement("button");
   button.type = "button";
   button.className = className;
@@ -120,7 +133,7 @@ function rowButton(text, title, onClick, className = "") {
 }
 
 // A row for a card on a board: "cards" for the main deck, or "sideboard".
-function cardRow(deck, card, board) {
+function cardRow(deck: Deck, card: Entry, board: Board) {
   const item = document.createElement("li");
 
   const quantity = document.createElement("span");
@@ -131,16 +144,20 @@ function cardRow(deck, card, board) {
   // Scryfall and shows the preview.
   const name = document.createElement("span");
   name.className = "name";
-  const text = document.createElement(card.uri ? "a" : "span");
-  text.textContent = card.name;
+  let text: HTMLElement;
   if (card.uri) {
-    text.href = card.uri;
-    text.target = "_blank";
+    const link = document.createElement("a");
+    link.href = card.uri;
+    link.target = "_blank";
+    text = link;
+  } else {
+    text = document.createElement("span");
   }
+  text.textContent = card.name;
   name.append(text);
   attachPreview(item, text, card);
 
-  const change = (apply) => () => store.update(apply);
+  const change = (apply: (state: State) => void) => () => store.update(apply);
   item.append(
     quantity,
     name,
@@ -160,23 +177,26 @@ function cardRow(deck, card, board) {
   return item;
 }
 
-filter.addEventListener("input", () => renderList(current));
+// Sort and filter changes before the first render have nothing to redraw.
+const renderAgain = () => current && renderList(current);
+
+filter.addEventListener("input", renderAgain);
 filter.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && filter.value) {
     event.preventDefault(); // Clear the filter, not close the popup.
     clearFilter();
-    renderList(current);
+    renderAgain();
   }
 });
 
 sort.addEventListener("change", () => {
   localStorage.setItem("deckfall.sort", sort.value);
-  renderList(current);
+  renderAgain();
 });
 
 sortDirection.addEventListener("click", () => {
   descending = !descending;
   localStorage.setItem("deckfall.sortDirection", descending ? "desc" : "asc");
   renderSortDirection();
-  renderList(current);
+  renderAgain();
 });

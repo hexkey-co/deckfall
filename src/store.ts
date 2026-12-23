@@ -1,0 +1,55 @@
+// Saves the deck state (see deck.js) in storage.local, where the Scryfall
+// buttons, the deck view, and the background script all read and change it.
+// Also keeps the background fetch's status for the deck view to show.
+
+import { emptyState, type State } from "./deck.js";
+
+const KEY = "deckfall";
+const STATUS_KEY = "deckfall.fetchStatus";
+
+// The background fetch of card details; failed counts the cards Scryfall did
+// not return.
+export interface FetchStatus {
+  state: "fetching" | "done" | "failed";
+  total: number;
+  failed: number;
+}
+
+export async function load(): Promise<State> {
+  const stored = await chrome.storage.local.get(KEY);
+  return (stored[KEY] as State | undefined) ?? emptyState();
+}
+
+// Applies a change, such as (s) => addCard(s, card), and saves the result.
+// The read, change, and write run under a lock, so the popup, the sidebar, and
+// the Scryfall buttons cannot overwrite each other's changes.
+export function update(change: (state: State) => void): Promise<State> {
+  return navigator.locks.request(KEY, async () => {
+    const state = await load();
+    change(state);
+    await chrome.storage.local.set({ [KEY]: state });
+    return state;
+  });
+}
+
+// Calls listener with the new state whenever any page saves it.
+export function onChange(listener: (state: State) => void) {
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === "local" && KEY in changes) listener((changes[KEY].newValue as State | undefined) ?? emptyState());
+  });
+}
+
+// The background fetch's status, or null when there is nothing to show.
+export async function loadFetchStatus(): Promise<FetchStatus | null> {
+  return ((await chrome.storage.local.get(STATUS_KEY))[STATUS_KEY] as FetchStatus | undefined) ?? null;
+}
+
+export function setFetchStatus(status: FetchStatus | null) {
+  return status ? chrome.storage.local.set({ [STATUS_KEY]: status }) : chrome.storage.local.remove(STATUS_KEY);
+}
+
+export function onFetchStatusChange(listener: (status: FetchStatus | null) => void) {
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === "local" && STATUS_KEY in changes) listener((changes[STATUS_KEY].newValue as FetchStatus | undefined) ?? null);
+  });
+}

@@ -1,12 +1,26 @@
 // Scryfall's API and image servers: card details, lookups by name, and the
 // URLs of card images and mana symbols.
 
+import type { Card, CardDetails } from "./deck.js";
+
 const API = "https://api.scryfall.com";
 const BATCH_SIZE = 75; // the most cards /cards/collection takes per request
 
+// The parts of Scryfall's card object Deckfall reads.
+interface ScryfallCard {
+  id: string;
+  name: string;
+  scryfall_uri: string;
+  mana_cost?: string;
+  cmc?: number;
+  type_line?: string;
+  image_uris?: { normal: string };
+  card_faces?: { mana_cost?: string; cmc?: number; type_line?: string; image_uris?: { normal: string } }[];
+}
+
 // The details Deckfall keeps from a Scryfall card object. Transform cards
 // keep their cost on the faces; the back face has none.
-function details(data) {
+function details(data: ScryfallCard): CardDetails {
   return {
     manaCost: data.mana_cost ?? data.card_faces?.[0]?.mana_cost ?? "",
     manaValue: data.cmc ?? data.card_faces?.[0]?.cmc ?? null,
@@ -16,8 +30,8 @@ function details(data) {
 
 // Card details as a Map from Scryfall id to details, missing the cards
 // Scryfall could not find or when it cannot be reached.
-export async function fetchDetails(scryfallIds) {
-  const found = new Map();
+export async function fetchDetails(scryfallIds: string[]): Promise<Map<string, CardDetails>> {
+  const found = new Map<string, CardDetails>();
   for (let i = 0; i < scryfallIds.length; i += BATCH_SIZE) {
     try {
       const response = await fetch(`${API}/cards/collection`, {
@@ -26,7 +40,7 @@ export async function fetchDetails(scryfallIds) {
         body: JSON.stringify({ identifiers: scryfallIds.slice(i, i + BATCH_SIZE).map((id) => ({ id })) }),
       });
       if (!response.ok) continue;
-      for (const data of (await response.json()).data) found.set(data.id, details(data));
+      for (const data of ((await response.json()) as { data: ScryfallCard[] }).data) found.set(data.id, details(data));
     } catch {
       // Leave this batch's cards without details.
     }
@@ -39,11 +53,11 @@ export async function fetchDetails(scryfallIds) {
 // quantity, or null when Scryfall has no such card; throws when Scryfall
 // cannot be reached. The batch endpoint is not used here because it matches
 // names by face, so "Lightning Bolt" can return another card.
-export async function findCard(name) {
+export async function findCard(name: string): Promise<Card | null> {
   const response = await fetch(`${API}/cards/named?exact=${encodeURIComponent(name)}`);
   if (response.status === 404) return null;
   if (!response.ok) throw new Error(`Scryfall answered ${response.status}`);
-  const data = await response.json();
+  const data = (await response.json()) as ScryfallCard;
   return {
     id: data.id,
     name: data.name,
@@ -55,11 +69,11 @@ export async function findCard(name) {
 
 // The image of a card's front face. The image server names files by card id,
 // so no API request is needed. Null for an id that is not Scryfall's.
-export function imageUrl(id) {
+export function imageUrl(id: string): string | null {
   return /^[0-9a-f-]{36}$/.test(id) ? `https://cards.scryfall.io/normal/front/${id[0]}/${id[1]}/${id}.jpg` : null;
 }
 
 // The image of a mana symbol written as in a mana cost, such as "{W/U}".
-export function symbolUrl(symbol) {
+export function symbolUrl(symbol: string): string {
   return `https://svgs.scryfall.io/card-symbols/${symbol.slice(1, -1).replaceAll("/", "")}.svg`;
 }

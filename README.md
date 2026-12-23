@@ -27,4 +27,5 @@ Run `npm install` once, then `npm run build`, which writes `dist/firefox` and `d
 `src/manifest.json` targets Firefox. The build derives Chrome's manifest from it, swapping Firefox's background
 scripts and sidebar for a service worker and Chrome's side panel.
 
-`npm run lint` builds and checks the Firefox extension against Firefox's rules.
+The source is TypeScript. `npm run typecheck` checks the types; `npm run lint` checks the types, builds, and
+checks the Firefox extension against Firefox's rules.

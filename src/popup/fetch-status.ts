@@ -5,21 +5,22 @@
 
 import * as store from "../store.js";
 import { cardCount } from "./cards.js";
+import { byId } from "./dom.js";
 
-const banner = document.getElementById("fetch-status");
-const retryButton = document.getElementById("retry-fetch");
-const dismissButton = document.getElementById("dismiss-fetch");
-const refreshButton = document.getElementById("refresh-deck");
+const banner = byId("fetch-status");
+const retryButton = byId<HTMLButtonElement>("retry-fetch");
+const dismissButton = byId<HTMLButtonElement>("dismiss-fetch");
+const refreshButton = byId<HTMLButtonElement>("refresh-deck");
 
 // Shows a fetch status from store.loadFetchStatus. Refresh needs a deck with
 // cards and waits for a running fetch to finish.
-export function renderFetchStatus(status, deckHasCards) {
+export function renderFetchStatus(status: store.FetchStatus | null, deckHasCards: boolean) {
   const fetching = status?.state === "fetching";
   refreshButton.disabled = fetching || !deckHasCards;
   banner.hidden = !status;
   if (!status) return;
   banner.classList.toggle("failed", status.state === "failed");
-  banner.querySelector("span").textContent = {
+  banner.querySelector("span")!.textContent = {
     fetching: `Fetching details for ${cardCount(status.total)} from Scryfall…`,
     done: `Updated details for ${cardCount(status.total)}.`,
     failed: `Could not get details for ${cardCount(status.failed)} from Scryfall.`,

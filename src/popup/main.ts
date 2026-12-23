@@ -2,7 +2,7 @@
 // (popup.html?panel). It renders the saved state and renders again whenever
 // any page changes it.
 
-import { activeDeck, allCards, emptyState } from "../deck.js";
+import { activeDeck, allCards, emptyState, type State } from "../deck.js";
 import * as store from "../store.js";
 import { renderDecks } from "./decks.js";
 import { renderFetchStatus } from "./fetch-status.js";
@@ -12,14 +12,14 @@ import { renderList } from "./list.js";
 document.body.classList.toggle("panel", new URLSearchParams(location.search).has("panel"));
 
 let state = emptyState();
-let fetchStatus = null;
+let fetchStatus: store.FetchStatus | null = null;
 
 function showFetchStatus() {
   const deck = activeDeck(state);
-  renderFetchStatus(fetchStatus, Boolean(deck) && allCards(deck).length > 0);
+  renderFetchStatus(fetchStatus, deck !== null && allCards(deck).length > 0);
 }
 
-function setState(next) {
+function setState(next: State) {
   state = next;
   renderDecks(state);
   renderImportExport(state);
@@ -27,7 +27,7 @@ function setState(next) {
   showFetchStatus();
 }
 
-function setFetchStatus(next) {
+function setFetchStatus(next: store.FetchStatus | null) {
   fetchStatus = next;
   showFetchStatus();
 }
