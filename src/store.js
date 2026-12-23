@@ -9,17 +9,22 @@
 
 const DeckStore = (() => {
   const KEY = "deckfall";
+  const STATUS_KEY = "deckfall.fetchStatus";
 
   async function load() {
     const stored = await chrome.storage.local.get(KEY);
     return stored[KEY] ?? { activeDeckId: null, decks: [] };
   }
 
-  async function update(change) {
-    const state = await load();
-    change(state);
-    await chrome.storage.local.set({ [KEY]: state });
-    return state;
+  // Read-modify-write under a lock, so concurrent updates from the popup and
+  // the sidebar cannot overwrite each other's changes.
+  function update(change) {
+    return navigator.locks.request(KEY, async () => {
+      const state = await load();
+      change(state);
+      await chrome.storage.local.set({ [KEY]: state });
+      return state;
+    });
   }
 
   function newDeck(state, name) {
@@ -33,9 +38,52 @@ const DeckStore = (() => {
     return state.decks.find((d) => d.id === state.activeDeckId) ?? null;
   }
 
+  // Card details from Scryfall's API as a Map from Scryfall id to details,
+  // missing the cards it could not find or when it cannot be reached. Asks
+  // for up to 75 cards per request, the API's limit.
+  async function fetchDetails(scryfallIds) {
+    const found = new Map();
+    for (let i = 0; i < scryfallIds.length; i += 75) {
+      try {
+        const response = await fetch("https://api.scryfall.com/cards/collection", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ identifiers: scryfallIds.slice(i, i + 75).map((id) => ({ id })) }),
+        });
+        if (!response.ok) continue;
+        for (const data of (await response.json()).data) {
+          // Transform cards keep their cost on the faces; the back face has none.
+          found.set(data.id, {
+            manaCost: data.mana_cost ?? data.card_faces?.[0]?.mana_cost ?? "",
+          });
+        }
+      } catch {
+        // Leave this batch's cards without details.
+      }
+    }
+    return found;
+  }
+
   return {
     load,
     activeDeck,
+    fetchDetails,
+
+    // Whether a saved card lacks details that fetchDetails provides.
+    lacksDetails: (card) => card.manaCost == null,
+
+    // The background fetch of missing details, for the deck view to show:
+    // { state: "fetching" | "done" | "failed", total, failed }, or null.
+    loadFetchStatus: async () => (await chrome.storage.local.get(STATUS_KEY))[STATUS_KEY] ?? null,
+
+    setFetchStatus: (status) =>
+      status ? chrome.storage.local.set({ [STATUS_KEY]: status }) : chrome.storage.local.remove(STATUS_KEY),
+
+    onFetchStatusChange(listener) {
+      chrome.storage.onChanged.addListener((changes, area) => {
+        if (area === "local" && STATUS_KEY in changes) listener(changes[STATUS_KEY].newValue ?? null);
+      });
+    },
 
     onChange(listener) {
       chrome.storage.onChanged.addListener((changes, area) => {
@@ -80,6 +128,14 @@ const DeckStore = (() => {
         if (!entry) return;
         entry.quantity += delta;
         if (entry.quantity <= 0) deck.cards = deck.cards.filter((c) => c !== entry);
+      }),
+
+    // Applies a Map from Scryfall id to details, as fetchDetails returns.
+    setDetails: (detailsById) =>
+      update((s) => {
+        for (const card of s.decks.flatMap((d) => d.cards)) {
+          if (detailsById.has(card.id)) Object.assign(card, detailsById.get(card.id));
+        }
       }),
 
     removeCard: (deckId, cardName) =>

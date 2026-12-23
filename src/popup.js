@@ -95,5 +95,24 @@ newDeckForm.addEventListener("submit", (event) => {
   newDeckForm.reset();
 });
 
+const fetchStatus = document.getElementById("fetch-status");
+
+function renderFetchStatus(status) {
+  fetchStatus.hidden = !status;
+  if (!status) return;
+  const count = (n) => `${n} card${n === 1 ? "" : "s"}`;
+  fetchStatus.className = status.state;
+  fetchStatus.querySelector("span").textContent = {
+    fetching: `Fetching details for ${count(status.total)} from Scryfall…`,
+    done: `Updated details for ${count(status.total)}.`,
+    failed: `Could not get details for ${count(status.failed)} from Scryfall. Deckfall tries again next time it loads.`,
+  }[status.state];
+  fetchStatus.querySelector("button").hidden = status.state === "fetching";
+}
+
+fetchStatus.querySelector("button").addEventListener("click", () => DeckStore.setFetchStatus(null));
+
 DeckStore.load().then(render);
 DeckStore.onChange(render);
+DeckStore.loadFetchStatus().then(renderFetchStatus);
+DeckStore.onFetchStatusChange(renderFetchStatus);

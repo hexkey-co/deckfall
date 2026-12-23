@@ -4,6 +4,9 @@
   "version": "0.1.0",
   "description": "Build decks while you search Scryfall: add cards with one click.",
   "permissions": ["storage"],
+  "background": {
+    "scripts": ["src/store.js", "src/background.js"]
+  },
   "action": {
     "default_title": "Deckfall",
     "default_popup": "src/popup.html"

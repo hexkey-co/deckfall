@@ -12,20 +12,6 @@ function englishName(img) {
   return img?.title.replace(/\s*\([^()]*\)$/, "") || null;
 }
 
-// Search results show only card images, so details the page lacks come from
-// Scryfall's API. Without them the card is still added.
-async function fetchDetails(id) {
-  try {
-    const response = await fetch(`https://api.scryfall.com/cards/${id}`);
-    if (!response.ok) return {};
-    const data = await response.json();
-    // Transform cards keep their cost on the faces; the back face has none.
-    return { manaCost: data.mana_cost ?? data.card_faces?.[0]?.mana_cost ?? "" };
-  } catch {
-    return {};
-  }
-}
-
 function makeButton(card, extraClass) {
   const button = document.createElement("button");
   button.type = "button";
@@ -36,7 +22,9 @@ function makeButton(card, extraClass) {
   button.addEventListener("click", async (event) => {
     event.preventDefault();
     event.stopPropagation();
-    DeckStore.addCard({ ...card, ...(await fetchDetails(card.id)) });
+    // Search results show only card images, so the rest comes from the API.
+    const details = await DeckStore.fetchDetails([card.id]);
+    DeckStore.addCard({ ...card, ...details.get(card.id) });
   });
   return button;
 }
