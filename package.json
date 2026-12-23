@@ -1,0 +1,14 @@
+{
+  "name": "deckfall",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "watch": "node build.mjs --watch",
+    "lint": "npm run build && web-ext lint"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "web-ext": "^10.10.0"
+  }
+}

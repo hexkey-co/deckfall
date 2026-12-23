@@ -4,11 +4,15 @@
 // printing, that board holds. The buttons sit on the card image, the same way
 // on every page, and name the active deck when hovered.
 
+import { activeDeck, addCard, DEFAULT_DECK_NAME } from "./deck.js";
+import { fetchDetails } from "./scryfall.js";
+import * as store from "./store.js";
+
 const CARD_ID_IN_IMAGE = /\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\./;
 
 // Board ("cards" or "sideboard") -> card name -> quantity in the active deck.
 let quantities = { cards: new Map(), sideboard: new Map() };
-let deckName = DeckStore.DEFAULT_DECK_NAME; // the deck a click adds to
+let deckName = DEFAULT_DECK_NAME; // the deck a click adds to
 
 // Scryfall titles card images "English Name (Set Name #123)", even for
 // printings in other languages, so the name groups every printing.
@@ -31,8 +35,8 @@ function makeButton(card, board) {
     event.preventDefault();
     event.stopPropagation();
     // Search results show only card images, so the rest comes from the API.
-    const details = await DeckStore.fetchDetails([card.id]);
-    DeckStore.addCard({ ...card, ...details.get(card.id) }, board);
+    const details = await fetchDetails([card.id]);
+    store.update((s) => addCard(s, { ...card, ...details.get(card.id) }, board));
   });
   return button;
 }
@@ -104,14 +108,14 @@ function renderButtons() {
 }
 
 function setState(state) {
-  const deck = DeckStore.activeDeck(state);
+  const deck = activeDeck(state);
   const counts = (entries) => new Map((entries ?? []).map((c) => [c.name, c.quantity]));
   quantities = { cards: counts(deck?.cards), sideboard: counts(deck?.sideboard) };
-  deckName = deck?.name ?? DeckStore.DEFAULT_DECK_NAME;
+  deckName = deck?.name ?? DEFAULT_DECK_NAME;
   renderButtons();
 }
 
-DeckStore.load().then(setState);
-DeckStore.onChange(setState);
+store.load().then(setState);
+store.onChange(setState);
 decorate(document);
 new MutationObserver(() => decorate(document)).observe(document.body, { childList: true, subtree: true });

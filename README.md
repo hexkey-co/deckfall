@@ -16,13 +16,15 @@ Works in Firefox 142+ and Chromium browsers (Chrome, Edge, Brave).
 
 ## Load it for development
 
-- **Firefox**: open `about:debugging#/runtime/this-firefox`, click *Load Temporary Add-on…*, and pick `manifest.json`.
-  Firefox runs the source folder as is.
-- **Chrome**: run `./build-chrome.sh` (needs `jq`), then open `chrome://extensions`, turn on *Developer mode*,
-  click *Load unpacked*, and pick `dist/chrome`. Run the script again after each change, then click the
-  extension's reload button.
+Run `npm install` once, then `npm run build`, which writes `dist/firefox` and `dist/chrome`.
+`npm run watch` builds again on every change.
 
-`manifest.json` targets Firefox. The script derives Chrome's manifest from it, swapping Firefox's background
+- **Firefox**: open `about:debugging#/runtime/this-firefox`, click *Load Temporary Add-on…*, and pick
+  `dist/firefox/manifest.json`. Click *Reload* there after each build.
+- **Chrome**: open `chrome://extensions`, turn on *Developer mode*, click *Load unpacked*, and pick `dist/chrome`.
+  Click the extension's reload button after each build.
+
+`src/manifest.json` targets Firefox. The build derives Chrome's manifest from it, swapping Firefox's background
 scripts and sidebar for a service worker and Chrome's side panel.
 
-`npx web-ext lint` checks the Firefox extension against Firefox's rules; `web-ext-config.mjs` keeps the Chrome-only files out of it.
+`npm run lint` builds and checks the Firefox extension against Firefox's rules.

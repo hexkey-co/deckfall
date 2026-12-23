@@ -1,0 +1,65 @@
+// Scryfall's API and image servers: card details, lookups by name, and the
+// URLs of card images and mana symbols.
+
+const API = "https://api.scryfall.com";
+const BATCH_SIZE = 75; // the most cards /cards/collection takes per request
+
+// The details Deckfall keeps from a Scryfall card object. Transform cards
+// keep their cost on the faces; the back face has none.
+function details(data) {
+  return {
+    manaCost: data.mana_cost ?? data.card_faces?.[0]?.mana_cost ?? "",
+    manaValue: data.cmc ?? data.card_faces?.[0]?.cmc ?? null,
+    typeLine: data.type_line ?? data.card_faces?.[0]?.type_line ?? null,
+  };
+}
+
+// Card details as a Map from Scryfall id to details, missing the cards
+// Scryfall could not find or when it cannot be reached.
+export async function fetchDetails(scryfallIds) {
+  const found = new Map();
+  for (let i = 0; i < scryfallIds.length; i += BATCH_SIZE) {
+    try {
+      const response = await fetch(`${API}/cards/collection`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ identifiers: scryfallIds.slice(i, i + BATCH_SIZE).map((id) => ({ id })) }),
+      });
+      if (!response.ok) continue;
+      for (const data of (await response.json()).data) found.set(data.id, details(data));
+    } catch {
+      // Leave this batch's cards without details.
+    }
+  }
+  return found;
+}
+
+// Looks a card up by name as deck lists write it: the full name or either
+// face of a two-faced card, in any case. Returns a deck entry without a
+// quantity, or null when Scryfall has no such card; throws when Scryfall
+// cannot be reached. The batch endpoint is not used here because it matches
+// names by face, so "Lightning Bolt" can return another card.
+export async function findCard(name) {
+  const response = await fetch(`${API}/cards/named?exact=${encodeURIComponent(name)}`);
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error(`Scryfall answered ${response.status}`);
+  const data = await response.json();
+  return {
+    id: data.id,
+    name: data.name,
+    image: (data.image_uris ?? data.card_faces?.[0]?.image_uris)?.normal ?? null,
+    uri: data.scryfall_uri.split("?")[0],
+    ...details(data),
+  };
+}
+
+// The image of a card's front face. The image server names files by card id,
+// so no API request is needed. Null for an id that is not Scryfall's.
+export function imageUrl(id) {
+  return /^[0-9a-f-]{36}$/.test(id) ? `https://cards.scryfall.io/normal/front/${id[0]}/${id[1]}/${id}.jpg` : null;
+}
+
+// The image of a mana symbol written as in a mana cost, such as "{W/U}".
+export function symbolUrl(symbol) {
+  return `https://svgs.scryfall.io/card-symbols/${symbol.slice(1, -1).replaceAll("/", "")}.svg`;
+}
