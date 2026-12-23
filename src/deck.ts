@@ -1,5 +1,5 @@
 // The deck state and every change Deckfall makes to it, as plain functions on
-// the state object. store.js saves the result; nothing here touches storage.
+// the state object. store.ts saves the result; nothing here touches storage.
 //
 //   { activeDeckId, decks: [{ id, name, cards: [entry], sideboard: [entry] }] }
 //   entry: { id, name, manaCost, manaValue, typeLine, image, uri, quantity }

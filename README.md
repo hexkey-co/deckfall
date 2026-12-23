@@ -1,43 +1,87 @@
 # Deckfall
 
 A browser extension for building Magic decks while you search [Scryfall](https://scryfall.com).
-Each card on Scryfall gets a **+** button that adds one copy to the active deck.
-The toolbar popup creates, switches, and deletes decks, and removes cards from them.
 
-The same view also opens as a panel next to the page:
-
-- **Firefox**: pick Deckfall in Firefox's sidebar (View → Sidebar, or the sidebar button), or bind a shortcut
-  at `about:addons` → ⚙ → *Manage Extension Shortcuts*.
-- **Chrome**: open the side panel (the side panel button in the toolbar) and pick Deckfall from its menu.
+- Every card on Scryfall gets two buttons over its image: **+** adds a copy to the active deck, **+ SB** to its
+  sideboard. Hovering a button shows which deck it adds to, and its badge shows how many copies the deck holds.
+- The deck view, in the toolbar popup or a panel beside the page, lists the active deck by category (creatures,
+  lands, instants, and so on) with mana costs, sorted by name or mana cost in either direction. Each row adds or
+  removes a copy, moves one between the main deck and the sideboard, or removes the card. Resting on a card's
+  name shows its image, and a filter box narrows the list by name or type.
+- Decks are created, renamed, deleted, and switched from the header. **Export** copies a deck as a list
+  (`4 Lightning Bolt`, then the sideboard) and **Import** creates one from a pasted list in Arena, MTGO,
+  Moxfield, or Archidekt format.
+- Card details come from Scryfall's API. Cards added while it was unreachable get their details the next time
+  the browser starts, or from **Retry**; **Refresh** fetches the active deck's details again.
 
 Decks are stored locally in the browser (`storage.local`). Deck legality is not checked.
 
 Works in Firefox 142+ and Chromium browsers (Chrome, Edge, Brave).
 
+## Open the deck view beside the page
+
+- **Firefox**: pick Deckfall in Firefox's sidebar (View → Sidebar, or the sidebar button), or bind a shortcut
+  at `about:addons` → ⚙ → *Manage Extension Shortcuts*.
+- **Chrome**: open the side panel (the side panel button in the toolbar) and pick Deckfall from its menu.
+
 ## Load it for development
 
 Run `npm install` once, then `npm run build`, which writes `dist/firefox` and `dist/chrome`.
-`npm run watch` builds again on every change.
+`npm run watch` builds again on every change. The scripts need Node 22.18 or newer, which runs TypeScript
+directly.
 
 - **Firefox**: open `about:debugging#/runtime/this-firefox`, click *Load Temporary Add-on…*, and pick
   `dist/firefox/manifest.json`. Click *Reload* there after each build.
 - **Chrome**: open `chrome://extensions`, turn on *Developer mode*, click *Load unpacked*, and pick `dist/chrome`.
   Click the extension's reload button after each build.
 
-`src/manifest.json` targets Firefox. The build derives Chrome's manifest from it, swapping Firefox's background
-scripts and sidebar for a service worker and Chrome's side panel.
+## How it fits together
 
-`npm test` runs the unit tests for deck changes, deck lists, categories, sorting, and the filter, using
-Node's test runner on the TypeScript source.
+Three parts of the extension run in different places and share one saved state:
 
-`npm run test:browser` builds, then drives the extension in real Firefox and Chrome against live Scryfall with
-Selenium: the Scryfall buttons, the deck view, import, and the background fetch. It needs Firefox installed;
-Selenium downloads the drivers and Chrome for Testing on first run. Set `HEADED=1` to watch. A Scryfall outage
-or page change can fail it with no change to Deckfall, so it is separate from `npm test`.
+```
+ Scryfall page              deck view                   background
+ (content.ts)               (popup/, popup or panel)    (background.ts)
+ + and + SB buttons         lists and edits decks       fetches card details
+        │                          │                           │
+        └──────────── store.ts: storage.local ─────────────────┘
+                      deck state + fetch status
+```
 
-The source is TypeScript. `npm run typecheck` checks the types; `npm run lint` checks the types, builds, and
-checks the Firefox extension against Firefox's rules.
+- **A click on +** fetches the card's details from Scryfall, then adds it through `store.update`, which reads,
+  changes, and saves the state under a lock so the popup, the panel, and Scryfall tabs cannot overwrite each
+  other. Every page listens for storage changes and redraws, which is how the deck view and the badges on
+  Scryfall stay current.
+- **The background script** fills in missing details when the browser starts, and on the deck view's Retry and
+  Refresh messages. It runs there so that closing the popup does not cut a fetch short. It records its
+  progress as the fetch status, which the deck view's banner shows.
 
-On GitHub, CI (`.github/workflows/ci.yml`) runs `npm test` and `npm run lint` on every push and pull request.
-The browser tests (`.github/workflows/browser.yml`) run nightly and from the Actions tab's *Run workflow* button.
-The scripts need Node 22.18 or newer, which runs TypeScript directly.
+The modules under `src`:
+
+| Module | What it owns |
+| --- | --- |
+| `deck.ts` | The state's types and every change to decks, as plain functions with no storage |
+| `store.ts` | Loading, saving, and watching the state and the fetch status |
+| `scryfall.ts` | Scryfall's API and the URLs of card images and mana symbols |
+| `decklist.ts` | Reading and writing deck lists as text |
+| `content.ts` | The buttons on Scryfall's pages |
+| `background.ts` | The background fetch of card details |
+| `popup/` | The deck view: `main.ts` wires up `decks.ts` (header), `list.ts` (rows, sort, filter), `cards.ts` (categories, order, filter matching), `preview.ts`, `import-export.ts`, and `fetch-status.ts` |
+
+`src/manifest.json` targets Firefox. The build (`build.mjs`) bundles each entry script with esbuild and derives
+Chrome's manifest from Firefox's, swapping the background scripts and sidebar for a service worker and Chrome's
+side panel, since each browser warns about the other's keys.
+
+## Checks
+
+- `npm test` runs the unit tests for deck changes, deck lists, categories, sorting, and the filter, with Node's
+  test runner on the TypeScript source. They take well under a second.
+- `npm run lint` checks the types (`npm run typecheck`), builds, and checks the Firefox build against Firefox's
+  rules.
+- `npm run test:browser` builds, then drives the extension in real Firefox and Chrome against live Scryfall with
+  Selenium: the Scryfall buttons, the deck view, import, and the background fetch. It needs Firefox installed;
+  Selenium downloads the drivers and Chrome for Testing on first run. Set `HEADED=1` to watch. A Scryfall outage
+  or page change can fail it with no change to Deckfall, so it is separate from `npm test`.
+
+On GitHub, `.github/workflows/ci.yml` runs `npm test` and `npm run lint` on every push and pull request.
+`.github/workflows/browser.yml` runs the browser tests nightly and from the Actions tab's *Run workflow* button.

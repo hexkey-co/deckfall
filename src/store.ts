@@ -1,4 +1,4 @@
-// Saves the deck state (see deck.js) in storage.local, where the Scryfall
+// Saves the deck state (see deck.ts) in storage.local, where the Scryfall
 // buttons, the deck view, and the background script all read and change it.
 // Also keeps the background fetch's status for the deck view to show.
 
