@@ -1,7 +1,7 @@
 // Scryfall's API and image servers: card details, lookups by name, and the
 // URLs of card images and mana symbols.
 
-import type { Card, CardDetails } from "./deck.js";
+import type { Card, CardDetails } from "./deck.ts";
 
 const API = "https://api.scryfall.com";
 const BATCH_SIZE = 75; // the most cards /cards/collection takes per request

@@ -1,0 +1,7 @@
+// The tests also run in Node, so they get Node's types; the extension code
+// under src does not.
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": { "types": ["chrome", "node"] },
+  "include": [".", "../src"]
+}

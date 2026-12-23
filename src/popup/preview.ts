@@ -5,9 +5,9 @@
 // Resting on the row for PRELOAD_DELAY first loads the image, so it is ready
 // by the time the preview shows; passing over rows loads nothing.
 
-import type { Card } from "../deck.js";
-import { imageUrl } from "../scryfall.js";
-import { byId } from "./dom.js";
+import type { Card } from "../deck.ts";
+import { imageUrl } from "../scryfall.ts";
+import { byId } from "./dom.ts";
 
 const PRELOAD_DELAY = 100; // milliseconds
 const SHOW_DELAY = 500; // milliseconds

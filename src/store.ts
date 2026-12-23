@@ -2,7 +2,7 @@
 // buttons, the deck view, and the background script all read and change it.
 // Also keeps the background fetch's status for the deck view to show.
 
-import { emptyState, type State } from "./deck.js";
+import { emptyState, type State } from "./deck.ts";
 
 const KEY = "deckfall";
 const STATUS_KEY = "deckfall.fetchStatus";

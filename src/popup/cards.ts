@@ -1,7 +1,7 @@
 // How the deck view groups, orders, filters, and counts cards. Nothing here
 // touches the page.
 
-import type { Card } from "../deck.js";
+import type { Card } from "../deck.ts";
 
 // "1 card", "2 cards".
 export const cardCount = (n: number) => `${n} card${n === 1 ? "" : "s"}`;

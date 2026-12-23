@@ -3,9 +3,9 @@
 // details again. The background script does the fetching, so it finishes even
 // if the popup closes.
 
-import * as store from "../store.js";
-import { cardCount } from "./cards.js";
-import { byId } from "./dom.js";
+import * as store from "../store.ts";
+import { cardCount } from "./cards.ts";
+import { byId } from "./dom.ts";
 
 const banner = byId("fetch-status");
 const retryButton = byId<HTMLButtonElement>("retry-fetch");

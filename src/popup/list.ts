@@ -12,12 +12,12 @@ import {
   moveCard,
   removeCard,
   type State,
-} from "../deck.js";
-import { symbolUrl } from "../scryfall.js";
-import * as store from "../store.js";
-import { cardCount, CATEGORIES, category, compareBy, matchesFilter, type SortField } from "./cards.js";
-import { byId } from "./dom.js";
-import { attachPreview, hidePreview } from "./preview.js";
+} from "../deck.ts";
+import { symbolUrl } from "../scryfall.ts";
+import * as store from "../store.ts";
+import { cardCount, CATEGORIES, category, compareBy, matchesFilter, type SortField } from "./cards.ts";
+import { byId } from "./dom.ts";
+import { attachPreview, hidePreview } from "./preview.ts";
 
 const toolbar = byId("toolbar");
 const summary = byId("summary");

@@ -4,9 +4,9 @@
 // printing, that board holds. The buttons sit on the card image, the same way
 // on every page, and name the active deck when hovered.
 
-import { activeDeck, addCard, type Board, type Card, DEFAULT_DECK_NAME, type Entry, type State } from "./deck.js";
-import { fetchDetails } from "./scryfall.js";
-import * as store from "./store.js";
+import { activeDeck, addCard, type Board, type Card, DEFAULT_DECK_NAME, type Entry, type State } from "./deck.ts";
+import { fetchDetails } from "./scryfall.ts";
+import * as store from "./store.ts";
 
 const CARD_ID_IN_IMAGE = /\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\./;
 

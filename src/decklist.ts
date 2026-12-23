@@ -1,7 +1,7 @@
 // Deck lists as text, the format Arena, MTGO, Moxfield, and Archidekt use:
 // "4 Lightning Bolt" lines with a separate sideboard.
 
-import type { Board, Deck, Entry } from "./deck.js";
+import type { Board, Deck, Entry } from "./deck.ts";
 
 // A card line read from a deck list.
 export interface ListEntry {

@@ -2,12 +2,12 @@
 // (popup.html?panel). It renders the saved state and renders again whenever
 // any page changes it.
 
-import { activeDeck, allCards, emptyState, type State } from "../deck.js";
-import * as store from "../store.js";
-import { renderDecks } from "./decks.js";
-import { renderFetchStatus } from "./fetch-status.js";
-import { renderImportExport } from "./import-export.js";
-import { renderList } from "./list.js";
+import { activeDeck, allCards, emptyState, type State } from "../deck.ts";
+import * as store from "../store.ts";
+import { renderDecks } from "./decks.ts";
+import { renderFetchStatus } from "./fetch-status.ts";
+import { renderImportExport } from "./import-export.ts";
+import { renderList } from "./list.ts";
 
 document.body.classList.toggle("panel", new URLSearchParams(location.search).has("panel"));
 

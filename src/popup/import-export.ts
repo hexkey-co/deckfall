@@ -2,12 +2,12 @@
 // creates a deck from a pasted list, looking each card up on Scryfall. Both
 // report in the status line under the import form.
 
-import { activeDeck, allCards, count, type Entry, importDeck, type State } from "../deck.js";
-import { formatDeckList, parseDeckList } from "../decklist.js";
-import { findCard } from "../scryfall.js";
-import * as store from "../store.js";
-import { cardCount } from "./cards.js";
-import { byId } from "./dom.js";
+import { activeDeck, allCards, count, type Entry, importDeck, type State } from "../deck.ts";
+import { formatDeckList, parseDeckList } from "../decklist.ts";
+import { findCard } from "../scryfall.ts";
+import * as store from "../store.ts";
+import { cardCount } from "./cards.ts";
+import { byId } from "./dom.ts";
 
 const exportButton = byId<HTMLButtonElement>("export-deck");
 const importForm = byId<HTMLFormElement>("import-form");

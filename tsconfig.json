@@ -9,6 +9,11 @@
     "strict": true,
     "noEmit": true,
     "isolatedModules": true,
+    // Imports name the .ts files, and the code uses only syntax that Node can
+    // strip, so the tests run the source directly.
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true

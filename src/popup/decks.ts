@@ -1,10 +1,10 @@
 // The header's deck controls: switching, creating, renaming, and deleting
 // decks.
 
-import { activeDeck, createDeck, deleteDeck, renameDeck, setActiveDeck, type State } from "../deck.js";
-import * as store from "../store.js";
-import { byId } from "./dom.js";
-import { clearFilter } from "./list.js";
+import { activeDeck, createDeck, deleteDeck, renameDeck, setActiveDeck, type State } from "../deck.ts";
+import * as store from "../store.ts";
+import { byId } from "./dom.ts";
+import { clearFilter } from "./list.ts";
 
 const header = document.querySelector("header")!;
 const deckSelect = byId<HTMLSelectElement>("deck-select");
