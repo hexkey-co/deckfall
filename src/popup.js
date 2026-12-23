@@ -9,6 +9,26 @@ const empty = document.getElementById("empty");
 // The same page serves the toolbar popup and Firefox's sidebar (?panel).
 document.body.classList.toggle("panel", new URLSearchParams(location.search).has("panel"));
 
+// Renders "{2}{W/U} // {R}" as Scryfall's symbol images, keeping " // ".
+function manaCost(cost) {
+  const span = document.createElement("span");
+  span.className = "mana";
+  for (const part of cost.split(/(\{[^}]+\}| \/\/ )/).filter(Boolean)) {
+    if (!part.startsWith("{")) {
+      const separator = document.createElement("span");
+      separator.className = "separator";
+      separator.textContent = part.trim();
+      span.append(separator);
+      continue;
+    }
+    const symbol = document.createElement("img");
+    symbol.src = `https://svgs.scryfall.io/card-symbols/${part.slice(1, -1).replaceAll("/", "")}.svg`;
+    symbol.alt = part;
+    span.append(symbol);
+  }
+  return span;
+}
+
 function render(state) {
   const deck = DeckStore.activeDeck(state);
 
@@ -56,7 +76,7 @@ function render(state) {
       remove.title = "Remove from deck";
       remove.addEventListener("click", () => DeckStore.removeCard(deck.id, card.name));
 
-      item.append(quantity, name, minus, remove);
+      item.append(quantity, name, manaCost(card.manaCost ?? ""), minus, remove);
       return item;
     }),
   );

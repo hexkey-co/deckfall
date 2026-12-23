@@ -68,6 +68,23 @@ body.panel #cards {
   color: inherit;
 }
 
+.mana {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  white-space: nowrap;
+  color: #888;
+}
+
+.mana .separator {
+  margin: 0 3px;
+}
+
+.mana img {
+  width: 15px;
+  height: 15px;
+}
+
 #cards button {
   width: 24px;
   height: 24px;

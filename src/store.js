@@ -1,10 +1,11 @@
 // Deck state shared by the content script and the popup, kept in
 // chrome.storage.local under one key:
 //
-//   { activeDeckId, decks: [{ id, name, cards: [{ id, name, image, uri, quantity }] }] }
+//   { activeDeckId, decks: [{ id, name, cards: [{ id, name, manaCost, image, uri, quantity }] }] }
 //
 // A deck holds one entry per card name, whatever the printing; id, image, and
-// uri come from the first printing added.
+// uri come from the first printing added. manaCost is Scryfall's notation,
+// such as "{1}{R} // {R}"; it is missing when the API could not be reached.
 
 const DeckStore = (() => {
   const KEY = "deckfall";
@@ -62,8 +63,13 @@ const DeckStore = (() => {
       update((s) => {
         const deck = activeDeck(s) ?? newDeck(s, "My deck");
         const entry = deck.cards.find((c) => c.name === card.name);
-        if (entry) entry.quantity += 1;
-        else deck.cards.push({ ...card, quantity: 1 });
+        if (!entry) {
+          deck.cards.push({ ...card, quantity: 1 });
+          return;
+        }
+        entry.quantity += 1;
+        // Fill in details the entry lacks, such as when it was added offline.
+        for (const [key, value] of Object.entries(card)) entry[key] ??= value;
       }),
 
     // Changes a card's quantity; the card leaves the deck at zero.
