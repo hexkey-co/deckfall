@@ -16,7 +16,7 @@ body.panel {
   width: auto;
 }
 
-#fetch-status {
+.notice {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -27,21 +27,47 @@ body.panel {
   color: #335;
 }
 
-#fetch-status.failed {
+.notice.failed {
   background: #fdecea;
   color: #8a1c12;
 }
 
-#fetch-status span {
+.notice span {
   flex: 1;
 }
 
-#fetch-status button {
+.notice button {
   border: none;
   background: none;
   color: inherit;
   font-size: 16px;
   line-height: 1;
+}
+
+#deck-actions {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+#deck-actions button {
+  flex: 1;
+}
+
+#import-form {
+  flex-direction: column;
+}
+
+#import-form > div {
+  display: flex;
+  gap: 6px;
+}
+
+#import-text {
+  width: 100%;
+  box-sizing: border-box;
+  font: 13px/1.4 ui-monospace, monospace;
+  resize: vertical;
 }
 
 header,
@@ -64,6 +90,7 @@ button {
 
 #toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
@@ -73,10 +100,13 @@ button {
 
 #summary {
   margin: 0;
+  white-space: nowrap;
 }
 
 #sort-controls {
   display: flex;
+  margin-left: auto;
+  white-space: nowrap;
   align-items: center;
   gap: 4px;
 }

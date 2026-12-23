@@ -4,6 +4,11 @@ const renameDeck = document.getElementById("rename-deck");
 const renameForm = document.getElementById("rename-form");
 const renameInput = document.getElementById("rename-input");
 const header = document.querySelector("header");
+const exportDeck = document.getElementById("export-deck");
+const importForm = document.getElementById("import-form");
+const importText = document.getElementById("import-text");
+const importName = document.getElementById("import-name");
+const importStatus = document.getElementById("import-status");
 const newDeckForm = document.getElementById("new-deck");
 const newDeckName = document.getElementById("new-deck-name");
 const summary = document.getElementById("summary");
@@ -17,6 +22,7 @@ sort.value = localStorage.getItem("deckfall.sort") ?? "name";
 let descending = localStorage.getItem("deckfall.sortDirection") === "desc";
 
 const byName = (a, b) => a.name.localeCompare(b.name);
+const cardCount = (n) => `${n} card${n === 1 ? "" : "s"}`;
 
 // Compares two cards by the chosen field, in the chosen direction.
 function compare(a, b) {
@@ -87,6 +93,7 @@ function render(state) {
     ...state.decks.map((d) => new Option(d.name, d.id, false, d.id === state.activeDeckId)),
   );
   deckSelect.disabled = renameDeck.disabled = deleteDeck.disabled = !deck;
+  exportDeck.disabled = !deck || DeckStore.allCards(deck).length === 0;
 
   if (!deck) {
     summary.textContent = "No decks yet. Create one, or add a card and a deck is made for you.";
@@ -98,8 +105,7 @@ function render(state) {
   const sideboard = deck.sideboard ?? [];
   const total = count(deck.cards);
   // The total counts the main deck only, as deck sizes are usually given.
-  summary.textContent =
-    `${total} card${total === 1 ? "" : "s"}` + (sideboard.length ? ` · ${count(sideboard)} in sideboard` : "");
+  summary.textContent = cardCount(total) + (sideboard.length ? ` · ${count(sideboard)} in sideboard` : "");
   empty.hidden = deck.cards.length + sideboard.length > 0;
 
   // Sorting before grouping keeps the chosen order within each category.
@@ -224,17 +230,146 @@ newDeckForm.addEventListener("submit", (event) => {
   newDeckForm.reset();
 });
 
+// Export copies the deck as "4 Lightning Bolt" lines, followed by a blank line,
+// a "Sideboard" header, and the sideboard: the format Arena, Moxfield,
+// Archidekt, and Deckfall's own import read.
+exportDeck.addEventListener("click", async () => {
+  const deck = DeckStore.activeDeck(await DeckStore.load());
+  if (!deck) return;
+  const lines = (cards) => cards.toSorted(byName).map((c) => `${c.quantity} ${c.name}`);
+  const sideboard = deck.sideboard ?? [];
+  const list = [...lines(deck.cards), ...(sideboard.length ? ["", "Sideboard", ...lines(sideboard)] : [])];
+  try {
+    await navigator.clipboard.writeText(list.join("\n") + "\n");
+    showImportStatus(`Copied ${describeCounts(count(deck.cards), count(sideboard))} from "${deck.name}" to the clipboard.`);
+  } catch {
+    showImportStatus("Could not copy to the clipboard.", true);
+  }
+});
+
+function showImportStatus(message, failed = false) {
+  importStatus.hidden = !message;
+  importStatus.classList.toggle("failed", failed);
+  importStatus.querySelector("span").textContent = message;
+}
+importStatus.querySelector("button").addEventListener("click", () => showImportStatus(""));
+
+// "60 cards and 15 in the sideboard", or "60 cards" without a sideboard.
+function describeCounts(main, side) {
+  return cardCount(main) + (side ? ` and ${side} in the sideboard` : "");
+}
+
+// Section headers and the board their cards go to; null skips the section.
+const SECTIONS = [
+  [/^(deck|main(deck|board)?|commander|companion)$/i, "cards"],
+  [/^(sideboard|sb)$/i, "sideboard"],
+  [/^maybe(board)?$/i, null],
+];
+
+// Reads "4 Lightning Bolt", "4x Lightning Bolt", or "Lightning Bolt", ignoring
+// a trailing set and collector number such as "(2XM) 117" and foil marks such
+// as "*F*", and skipping comments. Returns { board, quantity, name } entries.
+// Cards go to the sideboard after a "Sideboard" header or with an "SB:"
+// prefix. A list with neither, as MTGO writes, starts its sideboard after the
+// first blank line that follows a card.
+function parseDeckList(text) {
+  const lines = text.split("\n").map((l) => l.trim());
+  const header = (line) => SECTIONS.find(([pattern]) => pattern.test(line.replace(/:$/, "").trim()));
+  const marksSideboard = lines.some((line) => header(line) || /^SB:/i.test(line));
+  const entries = [];
+  let board = "cards";
+  for (let line of lines) {
+    if (!line) {
+      if (!marksSideboard && entries.length) board = "sideboard";
+      continue;
+    }
+    if (line.startsWith("//") || line.startsWith("#")) continue;
+    const section = header(line);
+    if (section) {
+      board = section[1];
+      continue;
+    }
+    if (board === null) continue;
+    let lineBoard = board;
+    if (/^SB:\s*/i.test(line)) {
+      lineBoard = "sideboard";
+      line = line.replace(/^SB:\s*/i, "");
+    }
+    const match = line.match(/^(?:(\d+)\s*x?\s+)?(.+?)(?:\s+\([A-Za-z0-9]+\)(?:\s+\S+)?)?(?:\s+\*[A-Za-z]+\*)?$/);
+    if (match) entries.push({ board: lineBoard, quantity: Number(match[1] ?? 1), name: match[2] });
+  }
+  return entries;
+}
+
+document.getElementById("import-deck").addEventListener("click", () => {
+  importForm.hidden = false;
+  importText.focus();
+});
+
+document.getElementById("import-cancel").addEventListener("click", () => {
+  importForm.hidden = true;
+  importForm.reset();
+});
+
+importForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const entries = parseDeckList(importText.value);
+  if (entries.length === 0) {
+    showImportStatus("No cards found in that list.", true);
+    return;
+  }
+
+  const submit = importForm.querySelector("button[type=submit]");
+  submit.disabled = true;
+  showImportStatus(`Looking up ${cardCount(entries.length)} on Scryfall…`);
+  // Entries merge by Scryfall's name within each board, so "Delver of
+  // Secrets" and its full two-faced name become one entry.
+  const boards = { cards: new Map(), sideboard: new Map() };
+  const notFound = [];
+  try {
+    for (const entry of entries) {
+      const card = await DeckStore.findCard(entry.name);
+      const merged = boards[entry.board];
+      if (!card) notFound.push(entry.name);
+      else if (merged.has(card.name)) merged.get(card.name).quantity += entry.quantity;
+      else merged.set(card.name, { ...card, quantity: entry.quantity });
+      // Scryfall asks for 50 to 100 ms between requests.
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+  } catch {
+    showImportStatus("Could not reach Scryfall. Nothing was imported.", true);
+    return;
+  } finally {
+    submit.disabled = false;
+  }
+
+  const cards = [...boards.cards.values()];
+  const sideboard = [...boards.sideboard.values()];
+  if (cards.length + sideboard.length === 0) {
+    showImportStatus(`None of these cards are on Scryfall: ${notFound.join(", ")}.`, true);
+    return;
+  }
+  const name = importName.value.trim() || "Imported deck";
+  await DeckStore.importDeck(name, cards, sideboard);
+  importForm.hidden = true;
+  importForm.reset();
+  showImportStatus(
+    `Imported ${describeCounts(count(cards), count(sideboard))} into "${name}".` +
+      (notFound.length ? ` Could not find: ${notFound.join(", ")}.` : ""),
+    notFound.length > 0,
+  );
+});
+
 const fetchStatus = document.getElementById("fetch-status");
 
 function renderFetchStatus(status) {
   fetchStatus.hidden = !status;
   if (!status) return;
-  const count = (n) => `${n} card${n === 1 ? "" : "s"}`;
-  fetchStatus.className = status.state;
+  fetchStatus.classList.toggle("failed", status.state === "failed");
   fetchStatus.querySelector("span").textContent = {
-    fetching: `Fetching details for ${count(status.total)} from Scryfall…`,
-    done: `Updated details for ${count(status.total)}.`,
-    failed: `Could not get details for ${count(status.failed)} from Scryfall. Deckfall tries again next time it loads.`,
+    fetching: `Fetching details for ${cardCount(status.total)} from Scryfall…`,
+    done: `Updated details for ${cardCount(status.total)}.`,
+    failed: `Could not get details for ${cardCount(status.failed)} from Scryfall. Deckfall tries again next time it loads.`,
   }[status.state];
   fetchStatus.querySelector("button").hidden = status.state === "fetching";
 }

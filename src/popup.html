@@ -6,7 +6,7 @@
     <link rel="stylesheet" href="popup.css" />
   </head>
   <body>
-    <p id="fetch-status" role="status" hidden>
+    <p id="fetch-status" class="notice" role="status" hidden>
       <span></span>
       <button type="button" title="Dismiss">×</button>
     </p>
@@ -27,6 +27,32 @@
       <input id="new-deck-name" placeholder="New deck name" required />
       <button type="submit">Create</button>
     </form>
+
+    <div id="deck-actions">
+      <button id="export-deck" type="button" title="Copy this deck to the clipboard as a list">Export</button>
+      <button id="import-deck" type="button" title="Create a deck from a pasted list">Import</button>
+    </div>
+
+    <form id="import-form" hidden>
+      <textarea
+        id="import-text"
+        rows="8"
+        required
+        aria-label="Deck list"
+        spellcheck="false"
+        placeholder="Paste a deck list, one card per line:&#10;4 Lightning Bolt&#10;1 Doran, the Siege Tower"
+      ></textarea>
+      <div>
+        <input id="import-name" placeholder="Deck name (optional)" aria-label="Deck name" />
+        <button type="submit">Import</button>
+        <button id="import-cancel" type="button">Cancel</button>
+      </div>
+    </form>
+
+    <p id="import-status" class="notice" role="status" hidden>
+      <span></span>
+      <button type="button" title="Dismiss">×</button>
+    </p>
 
     <div id="toolbar">
       <p id="summary"></p>

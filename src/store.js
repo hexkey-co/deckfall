@@ -69,19 +69,41 @@ const DeckStore = (() => {
           body: JSON.stringify({ identifiers: scryfallIds.slice(i, i + 75).map((id) => ({ id })) }),
         });
         if (!response.ok) continue;
-        for (const data of (await response.json()).data) {
-          // Transform cards keep their cost on the faces; the back face has none.
-          found.set(data.id, {
-            manaCost: data.mana_cost ?? data.card_faces?.[0]?.mana_cost ?? "",
-            manaValue: data.cmc ?? data.card_faces?.[0]?.cmc ?? null,
-            typeLine: data.type_line ?? data.card_faces?.[0]?.type_line ?? null,
-          });
-        }
+        for (const data of (await response.json()).data) found.set(data.id, details(data));
       } catch {
         // Leave this batch's cards without details.
       }
     }
     return found;
+  }
+
+  // The details Deckfall keeps from a Scryfall card object. Transform cards
+  // keep their cost on the faces; the back face has none.
+  function details(data) {
+    return {
+      manaCost: data.mana_cost ?? data.card_faces?.[0]?.mana_cost ?? "",
+      manaValue: data.cmc ?? data.card_faces?.[0]?.cmc ?? null,
+      typeLine: data.type_line ?? data.card_faces?.[0]?.type_line ?? null,
+    };
+  }
+
+  // Looks a card up by name as deck lists write it: the full name or either
+  // face of a two-faced card, in any case. Returns a deck entry without a
+  // quantity, or null when Scryfall has no such card; throws when Scryfall
+  // cannot be reached. Scryfall's batch endpoint is not used here because it
+  // matches names by face, so "Lightning Bolt" can return another card.
+  async function findCard(name) {
+    const response = await fetch(`https://api.scryfall.com/cards/named?exact=${encodeURIComponent(name)}`);
+    if (response.status === 404) return null;
+    if (!response.ok) throw new Error(`Scryfall answered ${response.status}`);
+    const data = await response.json();
+    return {
+      id: data.id,
+      name: data.name,
+      image: (data.image_uris ?? data.card_faces?.[0]?.image_uris)?.normal ?? null,
+      uri: data.scryfall_uri.split("?")[0],
+      ...details(data),
+    };
   }
 
   return {
@@ -90,6 +112,7 @@ const DeckStore = (() => {
     allCards,
     DEFAULT_DECK_NAME,
     fetchDetails,
+    findCard,
 
     // Whether a saved card lacks details that fetchDetails provides.
     lacksDetails: (card) => card.manaValue == null || card.typeLine == null,
@@ -116,6 +139,13 @@ const DeckStore = (() => {
     },
 
     createDeck: (name) => update((s) => newDeck(s, name)),
+
+    // Creates a deck holding the given main deck and sideboard entries and
+    // makes it the active deck.
+    importDeck: (name, cards, sideboard) =>
+      update((s) => {
+        Object.assign(newDeck(s, name), { cards, sideboard });
+      }),
 
     deleteDeck: (deckId) =>
       update((s) => {
