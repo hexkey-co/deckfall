@@ -168,6 +168,22 @@ const DeckStore = (() => {
         }
       }),
 
+    // Moves one copy of a card between the main deck ("cards") and the
+    // sideboard ("sideboard"), merging into any entry already on the target.
+    moveCard: (deckId, cardName, from, to) =>
+      update((s) => {
+        const deck = s.decks.find((d) => d.id === deckId);
+        const source = deck && boardOf(deck, from);
+        const entry = source?.find((c) => c.name === cardName);
+        if (!entry) return;
+        const target = boardOf(deck, to);
+        const existing = target.find((c) => c.name === cardName);
+        if (existing) existing.quantity += 1;
+        else target.push({ ...entry, quantity: 1 });
+        entry.quantity -= 1;
+        if (entry.quantity <= 0) deck[from] = source.filter((c) => c !== entry);
+      }),
+
     removeCard: (deckId, cardName, board = "cards") =>
       update((s) => {
         const deck = s.decks.find((d) => d.id === deckId);

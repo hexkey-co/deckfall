@@ -158,6 +158,9 @@ function cardRow(deck, card, board) {
     quantity,
     name,
     manaCost(card.manaCost ?? ""),
+    board === "sideboard"
+      ? rowButton("↑", "Move one copy to the main deck", () => DeckStore.moveCard(deck.id, card.name, "sideboard", "cards"))
+      : rowButton("↓", "Move one copy to the sideboard", () => DeckStore.moveCard(deck.id, card.name, "cards", "sideboard")),
     rowButton("+", "Add one copy", () => DeckStore.changeQuantity(deck.id, card.name, 1, board)),
     rowButton("−", "Remove one copy", () => DeckStore.changeQuantity(deck.id, card.name, -1, board)),
     rowButton("×", `Remove from ${board === "sideboard" ? "sideboard" : "deck"}`, () =>
