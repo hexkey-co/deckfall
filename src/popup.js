@@ -101,6 +101,8 @@ function render(state) {
   exportDeck.disabled = !deckHasCards;
   refreshDeck.disabled = fetching || !deckHasCards;
 
+  // Without a deck there is nothing to sort, and the summary is a sentence.
+  document.getElementById("toolbar").classList.toggle("no-deck", !deck);
   if (!deck) {
     summary.textContent = "No decks yet. Create one, or add a card and a deck is made for you.";
     cardList.replaceChildren();
@@ -204,9 +206,10 @@ function hidePreview() {
 // A broken image, such as for a card Scryfall no longer has, shows nothing.
 preview.addEventListener("error", hidePreview);
 
-function rowButton(text, title, onClick) {
+function rowButton(text, title, onClick, className = "") {
   const button = document.createElement("button");
   button.type = "button";
+  button.className = className;
   button.textContent = text;
   button.title = title;
   button.addEventListener("click", onClick);
@@ -249,8 +252,11 @@ function cardRow(deck, card, board) {
       : rowButton("↓", "Move one copy to the sideboard", () => DeckStore.moveCard(deck.id, card.name, "cards", "sideboard")),
     rowButton("+", "Add one copy", () => DeckStore.changeQuantity(deck.id, card.name, 1, board)),
     rowButton("−", "Remove one copy", () => DeckStore.changeQuantity(deck.id, card.name, -1, board)),
-    rowButton("×", `Remove from ${board === "sideboard" ? "sideboard" : "deck"}`, () =>
-      DeckStore.removeCard(deck.id, card.name, board),
+    rowButton(
+      "×",
+      `Remove from ${board === "sideboard" ? "sideboard" : "deck"}`,
+      () => DeckStore.removeCard(deck.id, card.name, board),
+      "danger",
     ),
   );
   return item;
