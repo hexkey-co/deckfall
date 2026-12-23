@@ -21,7 +21,16 @@
       <button type="submit">Create</button>
     </form>
 
-    <p id="summary"></p>
+    <div id="toolbar">
+      <p id="summary"></p>
+      <label>
+        Sort by
+        <select id="sort">
+          <option value="name">Name</option>
+          <option value="manaValue">Mana cost</option>
+        </select>
+      </label>
+    </div>
     <ul id="cards"></ul>
     <p id="empty" hidden>Click + on a card in Scryfall to add it to this deck.</p>
 

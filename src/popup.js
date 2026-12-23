@@ -5,6 +5,17 @@ const newDeckName = document.getElementById("new-deck-name");
 const summary = document.getElementById("summary");
 const cardList = document.getElementById("cards");
 const empty = document.getElementById("empty");
+const sort = document.getElementById("sort");
+
+// The sort order is a view preference, kept per browser rather than per deck.
+sort.value = localStorage.getItem("deckfall.sort") ?? "name";
+
+const byName = (a, b) => a.name.localeCompare(b.name);
+const comparators = {
+  name: byName,
+  // Cards without a known mana value go last.
+  manaValue: (a, b) => (a.manaValue ?? Infinity) - (b.manaValue ?? Infinity) || byName(a, b),
+};
 
 // The same page serves the toolbar popup and Firefox's sidebar (?panel).
 document.body.classList.toggle("panel", new URLSearchParams(location.search).has("panel"));
@@ -49,7 +60,7 @@ function render(state) {
   empty.hidden = deck.cards.length > 0;
 
   cardList.replaceChildren(
-    ...deck.cards.map((card) => {
+    ...deck.cards.toSorted(comparators[sort.value]).map((card) => {
       const item = document.createElement("li");
 
       const quantity = document.createElement("span");
@@ -83,6 +94,11 @@ function render(state) {
 }
 
 deckSelect.addEventListener("change", () => DeckStore.setActiveDeck(deckSelect.value));
+
+sort.addEventListener("change", async () => {
+  localStorage.setItem("deckfall.sort", sort.value);
+  render(await DeckStore.load());
+});
 
 deleteDeck.addEventListener("click", async () => {
   const deck = DeckStore.activeDeck(await DeckStore.load());
