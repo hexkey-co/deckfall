@@ -43,23 +43,18 @@ function render(state) {
         name.href = card.uri;
         name.target = "_blank";
       }
-      if (card.printing) {
-        const printing = document.createElement("small");
-        printing.textContent = card.printing;
-        name.append(printing);
-      }
 
       const minus = document.createElement("button");
       minus.type = "button";
       minus.textContent = "−";
       minus.title = "Remove one copy";
-      minus.addEventListener("click", () => DeckStore.changeQuantity(deck.id, card.id, -1));
+      minus.addEventListener("click", () => DeckStore.changeQuantity(deck.id, card.name, -1));
 
       const remove = document.createElement("button");
       remove.type = "button";
       remove.textContent = "×";
       remove.title = "Remove from deck";
-      remove.addEventListener("click", () => DeckStore.removeCard(deck.id, card.id));
+      remove.addEventListener("click", () => DeckStore.removeCard(deck.id, card.name));
 
       item.append(quantity, name, minus, remove);
       return item;

@@ -68,13 +68,6 @@ body.panel #cards {
   color: inherit;
 }
 
-.name small {
-  display: block;
-  color: #888;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 #cards button {
   width: 24px;
   height: 24px;

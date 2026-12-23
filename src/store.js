@@ -1,9 +1,10 @@
 // Deck state shared by the content script and the popup, kept in
 // chrome.storage.local under one key:
 //
-//   { activeDeckId, decks: [{ id, name, cards: [{ id, name, printing, image, uri, quantity }] }] }
+//   { activeDeckId, decks: [{ id, name, cards: [{ id, name, image, uri, quantity }] }] }
 //
-// Card ids are Scryfall card ids, so each printing is its own entry.
+// A deck holds one entry per card name, whatever the printing; id, image, and
+// uri come from the first printing added.
 
 const DeckStore = (() => {
   const KEY = "deckfall";
@@ -60,25 +61,25 @@ const DeckStore = (() => {
     addCard: (card) =>
       update((s) => {
         const deck = activeDeck(s) ?? newDeck(s, "My deck");
-        const entry = deck.cards.find((c) => c.id === card.id);
+        const entry = deck.cards.find((c) => c.name === card.name);
         if (entry) entry.quantity += 1;
         else deck.cards.push({ ...card, quantity: 1 });
       }),
 
     // Changes a card's quantity; the card leaves the deck at zero.
-    changeQuantity: (deckId, cardId, delta) =>
+    changeQuantity: (deckId, cardName, delta) =>
       update((s) => {
         const deck = s.decks.find((d) => d.id === deckId);
-        const entry = deck?.cards.find((c) => c.id === cardId);
+        const entry = deck?.cards.find((c) => c.name === cardName);
         if (!entry) return;
         entry.quantity += delta;
         if (entry.quantity <= 0) deck.cards = deck.cards.filter((c) => c !== entry);
       }),
 
-    removeCard: (deckId, cardId) =>
+    removeCard: (deckId, cardName) =>
       update((s) => {
         const deck = s.decks.find((d) => d.id === deckId);
-        if (deck) deck.cards = deck.cards.filter((c) => c.id !== cardId);
+        if (deck) deck.cards = deck.cards.filter((c) => c.name !== cardName);
       }),
   };
 })();
