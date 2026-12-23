@@ -30,6 +30,11 @@ scripts and sidebar for a service worker and Chrome's side panel.
 `npm test` runs the unit tests for deck changes, deck lists, categories, sorting, and the filter, using
 Node's test runner on the TypeScript source.
 
+`npm run test:browser` builds, then drives the extension in real Firefox and Chrome against live Scryfall with
+Selenium: the Scryfall buttons, the deck view, import, and the background fetch. It needs Firefox installed;
+Selenium downloads the drivers and Chrome for Testing on first run. Set `HEADED=1` to watch. A Scryfall outage
+or page change can fail it with no change to Deckfall, so it is separate from `npm test`.
+
 The source is TypeScript. `npm run typecheck` checks the types; `npm run lint` checks the types, builds, and
 checks the Firefox extension against Firefox's rules.
 

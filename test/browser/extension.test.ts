@@ -1,0 +1,215 @@
+// Drives the built extension in real Firefox and Chrome against live
+// Scryfall: the buttons on Scryfall, the deck view, and the background fetch.
+// Run with `npm run test:browser`, which builds first. A Scryfall outage or
+// change to its pages fails these tests without any change to Deckfall.
+
+import assert from "node:assert/strict";
+import { after, before, describe, test } from "node:test";
+import { By, Key, until } from "selenium-webdriver";
+import type { Entry, State } from "../../src/deck.ts";
+import {
+  type Browser,
+  type BrowserName,
+  click,
+  eventually,
+  listText,
+  reset,
+  rowButton,
+  sendMessage,
+  start,
+  stored,
+  text,
+} from "./harness.ts";
+
+const BOLT = { id: "7673784e-db4b-43a1-8d55-1bb9fc1e284f", name: "Lightning Bolt" };
+const DORAN: Entry = {
+  id: "not-a-scryfall-id",
+  name: "Doran, the Siege Tower",
+  manaCost: "{W}{B}{G}",
+  manaValue: 3,
+  typeLine: "Legendary Creature — Treefolk Shaman",
+  uri: "https://scryfall.com/card/tsr/277",
+  quantity: 1,
+};
+const CHAPEL: Entry = { id: "x-chapel", name: "Isolated Chapel", manaCost: "", manaValue: 0, typeLine: "Land", quantity: 1 };
+
+// One deck, "Doran", holding Doran, a Chapel, and two Bolts saved without
+// details, as when added offline.
+function doranDeck(): State {
+  return {
+    activeDeckId: "d1",
+    decks: [{ id: "d1", name: "Doran", cards: [{ ...BOLT, quantity: 2 }, DORAN, CHAPEL], sideboard: [] }],
+  };
+}
+
+const deckOf = (state: State, id = state.activeDeckId) => state.decks.find((d) => d.id === id)!;
+
+for (const name of ["firefox", "chrome"] satisfies BrowserName[]) {
+  describe(name, { timeout: 180_000 }, () => {
+    let browser: Browser;
+    const d = () => browser.driver;
+
+    before(async () => {
+      browser = await start(name);
+      await browser.openDeckView();
+    });
+    after(() => browser?.quit());
+
+    test("with no decks, the deck view says how to start", async () => {
+      await reset(d(), null);
+      assert.match(await text(d(), "summary"), /^No decks yet/);
+    });
+
+    test("the background script fetches missing details and the banner reports it", async () => {
+      await reset(d(), doranDeck());
+      assert.match(await listText(d()), /UNKNOWN \| 2 \| 2× \| Lightning Bolt/);
+      await sendMessage(d(), "retry");
+      await eventually(d(), async () => (await text(d(), "fetch-status")).startsWith("Updated details for 1 card."));
+      const bolt = deckOf((await stored(d())).deckfall).cards.find((c) => c.name === BOLT.name);
+      assert.equal(bolt?.typeLine, "Instant");
+      assert.equal(bolt?.manaValue, 1);
+      await eventually(d(), async () => /CREATURES.*INSTANTS.*LANDS/.test(await listText(d())));
+    });
+
+    test("row buttons add copies, move them to the sideboard and back, and remove cards", async () => {
+      await reset(d(), doranDeck());
+      await click(d(), await rowButton(d(), BOLT.name, "+"));
+      await click(d(), await rowButton(d(), BOLT.name, "↓"));
+      assert.equal(await text(d(), "summary"), "4 cards · 1 in sideboard");
+      let deck = deckOf((await stored(d())).deckfall);
+      assert.equal(deck.cards.find((c) => c.name === BOLT.name)?.quantity, 2);
+      assert.equal(deck.sideboard?.[0]?.quantity, 1);
+
+      await click(d(), await rowButton(d(), BOLT.name, "↑", "sideboard"));
+      await click(d(), await rowButton(d(), CHAPEL.name, "×"));
+      await click(d(), await rowButton(d(), DORAN.name, "−"));
+      deck = deckOf((await stored(d())).deckfall);
+      assert.deepEqual(
+        deck.cards.map((c) => [c.name, c.quantity]),
+        [[BOLT.name, 3]],
+      );
+      assert.deepEqual(deck.sideboard, []);
+    });
+
+    test("sorting by mana cost, descending, keeps the order within each category", async () => {
+      const state = doranDeck();
+      deckOf(state).cards.push({ ...DORAN, id: "x-2", name: "Doran, Besieged by Time", manaCost: "{1}{W}{B}{G}", manaValue: 4 });
+      await reset(d(), state);
+      await d().findElement(By.css("#sort option[value=manaValue]")).click();
+      await click(d(), d().findElement(By.id("sort-direction")));
+      assert.match(await listText(d()), /^CREATURES \| 2 \| 1× \| Doran, Besieged by Time .* 1× \| Doran, the Siege Tower/);
+    });
+
+    test("the filter matches the type line, and Escape clears it", async () => {
+      await reset(d(), doranDeck());
+      const filter = d().findElement(By.id("filter"));
+      await filter.sendKeys("SHAMAN");
+      await d().sleep(300);
+      assert.equal(await listText(d()), "CREATURES | 1 | 1× | Doran, the Siege Tower | ↓ | + | − | ×");
+      assert.equal(await text(d(), "summary"), "4 cards"); // the deck's total, not the filtered one
+      await filter.sendKeys(Key.ESCAPE);
+      await d().sleep(300);
+      assert.equal(await filter.getAttribute("value"), "");
+      assert.match(await listText(d()), /Isolated Chapel/);
+    });
+
+    test("resting on a card name shows its image", async () => {
+      await reset(d(), doranDeck());
+      const name = d().findElement(By.xpath(`//span[@class="name"]/*[normalize-space()="${BOLT.name}"]`));
+      await d().executeScript(`arguments[0].scrollIntoView({ block: "center" });`, name);
+      await d().actions().move({ origin: name, x: -10 }).pause(50).move({ origin: name }).perform();
+      const preview = d().findElement(By.id("preview"));
+      await d().wait(until.elementIsVisible(preview), 2_000);
+      assert.match((await preview.getAttribute("src")) ?? "", new RegExp(`${BOLT.id}\\.jpg$`));
+      await d().actions().move({ x: 1, y: 1 }).perform();
+    });
+
+    test("decks are created from the dialog, renamed, and deleted", async () => {
+      await reset(d(), doranDeck());
+      await d().findElement(By.id("new-deck")).click();
+      await d().findElement(By.id("new-deck-name")).sendKeys("Second", Key.ENTER);
+      await d().sleep(400);
+      let state = (await stored(d())).deckfall;
+      assert.equal(deckOf(state).name, "Second");
+
+      await d().findElement(By.id("rename-deck")).click();
+      const rename = d().findElement(By.id("rename-input"));
+      await rename.clear();
+      await rename.sendKeys("Renamed", Key.ENTER);
+      await d().sleep(400);
+      assert.equal(deckOf((await stored(d())).deckfall).name, "Renamed");
+
+      await d().findElement(By.id("delete-deck")).click();
+      await (await d().switchTo().alert()).accept();
+      await d().sleep(400);
+      state = (await stored(d())).deckfall;
+      assert.deepEqual(
+        state.decks.map((deck) => deck.name),
+        ["Doran"],
+      );
+      assert.equal(state.activeDeckId, "d1");
+    });
+
+    test("import looks cards up on Scryfall, keeps the sideboard, and names cards it cannot find", async () => {
+      await reset(d(), null);
+      await d().findElement(By.id("import-deck")).click();
+      await d()
+        .findElement(By.id("import-text"))
+        .sendKeys("2 Lightning Bolt\n1 Llanowar Elves (M19) 314\n\nSideboard\n1 Negate\n1 Notacardatallzz");
+      await d().findElement(By.id("import-name")).sendKeys("Imported");
+      await d().findElement(By.css("#import-form button[type=submit]")).click();
+      await eventually(d(), async () => (await text(d(), "import-status")).startsWith("Imported"));
+      assert.match(
+        await text(d(), "import-status"),
+        /^Imported 3 cards and 1 in the sideboard into "Imported"\. Could not find: Notacardatallzz\./,
+      );
+      const deck = deckOf((await stored(d())).deckfall);
+      assert.deepEqual(
+        deck.cards.map((c) => [c.name, c.quantity, c.typeLine]),
+        [
+          ["Lightning Bolt", 2, "Instant"],
+          ["Llanowar Elves", 1, "Creature — Elf Druid"],
+        ],
+      );
+      assert.deepEqual(
+        deck.sideboard?.map((c) => c.name),
+        ["Negate"],
+      );
+    });
+
+    test("Scryfall's + and + SB buttons add the card, with details, to the active deck", async () => {
+      await reset(d(), doranDeck());
+      await d().get("https://scryfall.com/search?q=%21%22Doran%2C+Besieged+by+Time%22&unique=cards");
+      const add = await d().wait(until.elementLocated(By.css(".deckfall-add[data-board=cards]")), 15_000);
+      assert.equal(await add.getAttribute("title"), "Add to Doran");
+      // The buttons sit over the card image, which can cover them for
+      // WebDriver's own clicks, so click them as the page would.
+      await d().executeScript(`arguments[0].click();`, add);
+      await d().executeScript(`arguments[0].click();`, d().findElement(By.css(".deckfall-add[data-board=sideboard]")));
+      await eventually(d(), async () => {
+        const counts = await d().executeScript<string>(
+          `return [...document.querySelectorAll(".deckfall-count")].map((e) => e.textContent).join(",");`,
+        );
+        return counts === "1,1";
+      });
+
+      await browser.openDeckView("?panel");
+      assert.ok((await d().executeScript<string>(`return document.body.className;`)).includes("panel"));
+      const deck = deckOf((await stored(d())).deckfall);
+      const besieged = deck.cards.find((c) => c.name === "Doran, Besieged by Time");
+      assert.equal(besieged?.manaValue, 4);
+      assert.equal(besieged?.quantity, 1);
+      assert.equal(deck.sideboard?.find((c) => c.name === "Doran, Besieged by Time")?.quantity, 1);
+    });
+
+    if (name === "chrome") {
+      test("Chrome registers the side panel", async () => {
+        await browser.openDeckView();
+        const panel = await d().executeAsyncScript<chrome.sidePanel.PanelOptions>(
+          `chrome.sidePanel.getOptions({}).then(arguments[0]);`,
+        );
+        assert.deepEqual(panel, { enabled: true, path: "popup.html?panel" });
+      });
+    }
+  });
+}
