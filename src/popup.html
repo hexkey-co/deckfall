@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Deckfall</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header>
+      <select id="deck-select" aria-label="Active deck"></select>
+      <button id="delete-deck" type="button" title="Delete this deck">Delete</button>
+    </header>
+
+    <form id="new-deck">
+      <input id="new-deck-name" placeholder="New deck name" required />
+      <button type="submit">Create</button>
+    </form>
+
+    <p id="summary"></p>
+    <ul id="cards"></ul>
+    <p id="empty" hidden>Click + on a card in Scryfall to add it to this deck.</p>
+
+    <script src="store.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>

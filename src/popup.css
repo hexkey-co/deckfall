@@ -1,0 +1,77 @@
+body {
+  width: 340px;
+  margin: 0;
+  padding: 12px;
+  font: 14px/1.4 system-ui, sans-serif;
+  color: #222;
+}
+
+header,
+form {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+select,
+input {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 6px;
+}
+
+button {
+  cursor: pointer;
+}
+
+#summary {
+  margin: 8px 0;
+  color: #666;
+}
+
+#cards {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 400px;
+  overflow-y: auto;
+}
+
+#cards li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0;
+  border-bottom: 1px solid #eee;
+}
+
+.quantity {
+  width: 2.5em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: inherit;
+}
+
+.name small {
+  display: block;
+  color: #888;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#cards button {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+}
+
+#empty {
+  color: #666;
+}

@@ -1,0 +1,59 @@
+.card-grid-item[data-deckfall] {
+  position: relative;
+}
+
+.deckfall-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: none;
+  border-radius: 999px;
+  background: #5b3cc4;
+  color: #fff;
+  font: 600 14px/1 system-ui, sans-serif;
+  cursor: pointer;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+}
+
+.deckfall-add:hover {
+  background: #4527a8;
+}
+
+.deckfall-add-grid {
+  position: absolute;
+  /* Top-right corner of the art, below the title bar and mana cost. */
+  top: 13%;
+  right: 8%;
+  z-index: 2;
+  min-width: 28px;
+  height: 28px;
+  justify-content: center;
+  padding: 0 8px;
+  opacity: 0;
+  transition: opacity 0.1s;
+}
+
+.card-grid-item:hover .deckfall-add-grid,
+.deckfall-add-grid:focus-visible,
+.deckfall-add-grid.deckfall-in-deck {
+  opacity: 1;
+}
+
+.deckfall-add-profile {
+  margin-top: 8px;
+  padding: 8px 14px;
+}
+
+.deckfall-count:empty {
+  display: none;
+}
+
+.deckfall-count {
+  min-width: 18px;
+  padding: 2px 5px;
+  border-radius: 999px;
+  background: #fff;
+  color: #5b3cc4;
+  font-size: 12px;
+  text-align: center;
+}
