@@ -6,6 +6,11 @@ body {
   color: #222;
 }
 
+/* In the side panel, fill the pane instead of sizing like a popup. */
+body.panel {
+  width: auto;
+}
+
 header,
 form {
   display: flex;
@@ -35,6 +40,10 @@ button {
   list-style: none;
   max-height: 400px;
   overflow-y: auto;
+}
+
+body.panel #cards {
+  max-height: none;
 }
 
 #cards li {

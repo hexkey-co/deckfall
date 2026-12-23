@@ -8,6 +8,16 @@
     "default_title": "Deckfall",
     "default_popup": "src/popup.html"
   },
+  "sidebar_action": {
+    "default_title": "Deckfall",
+    "default_panel": "src/popup.html?panel",
+    "open_at_install": false
+  },
+  "commands": {
+    "_execute_sidebar_action": {
+      "description": "Toggle the Deckfall sidebar (Firefox)"
+    }
+  },
   "content_scripts": [
     {
       "matches": ["https://scryfall.com/*"],

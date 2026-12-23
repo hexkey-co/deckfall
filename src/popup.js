@@ -6,6 +6,9 @@ const summary = document.getElementById("summary");
 const cardList = document.getElementById("cards");
 const empty = document.getElementById("empty");
 
+// The same page serves the toolbar popup and Firefox's sidebar (?panel).
+document.body.classList.toggle("panel", new URLSearchParams(location.search).has("panel"));
+
 function render(state) {
   const deck = DeckStore.activeDeck(state);
 
