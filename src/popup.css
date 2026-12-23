@@ -185,6 +185,9 @@ body.panel #cards {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.name a {
   color: inherit;
 }
 

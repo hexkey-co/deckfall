@@ -221,15 +221,16 @@ function cardRow(deck, card, board) {
   quantity.className = "quantity";
   quantity.textContent = `${card.quantity}×`;
 
-  const name = document.createElement(card.uri ? "a" : "span");
+  // The name fills the row's free space; only its text links to the card on
+  // Scryfall and shows the preview.
+  const name = document.createElement("span");
   name.className = "name";
-  if (card.uri) {
-    name.href = card.uri;
-    name.target = "_blank";
-  }
-  // The name fills the row's free space; only its text shows the preview.
-  const text = document.createElement("span");
+  const text = document.createElement(card.uri ? "a" : "span");
   text.textContent = card.name;
+  if (card.uri) {
+    text.href = card.uri;
+    text.target = "_blank";
+  }
   text.addEventListener("mouseenter", (event) => schedulePreview(card, event));
   text.addEventListener("mousemove", followPointer);
   text.addEventListener("mouseleave", hidePreview);
