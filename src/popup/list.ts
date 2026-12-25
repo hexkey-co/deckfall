@@ -13,7 +13,7 @@ import {
   removeCard,
   type State,
 } from "../deck.ts";
-import { formatName, illegality } from "../formats.ts";
+import { describeIllegality, illegality } from "../formats.ts";
 import { symbolUrl } from "../scryfall.ts";
 import * as store from "../store.ts";
 import { cardCount, CATEGORIES, category, compareBy, matchesFilter, type SortField } from "./cards.ts";
@@ -137,10 +137,10 @@ function rowButton(text: string, title: string, onClick: () => void, className =
 function cardRow(deck: Deck, card: Entry, board: Board) {
   const item = document.createElement("li");
   // Cards the deck's format does not allow are marked, with the reason.
-  const problem = illegality(card, deck.format);
+  const problem = illegality(deck, card);
   if (problem) {
     item.classList.add("illegal");
-    item.title = `${problem === "banned" ? "Banned" : "Not legal"} in ${formatName(deck.format!)}`;
+    item.title = describeIllegality(problem, deck.format!);
   }
 
   const quantity = document.createElement("span");

@@ -148,6 +148,30 @@ for (const name of ["firefox", "chrome"] satisfies BrowserName[]) {
       assert.equal(await d().findElement(By.id("format-issues")).isDisplayed(), false);
     });
 
+    test("a second copy of a restricted card marks it, counting the sideboard", async () => {
+      const state = doranDeck();
+      const deck = deckOf(state);
+      deck.format = "vintage";
+      deck.cards.push({ id: "x-sol", name: "Sol Ring", typeLine: "Artifact", manaValue: 1, legalities: { vintage: "restricted" }, quantity: 1 });
+      await reset(d(), state);
+      const illegalRows = () => d().findElements(By.css("#cards li.illegal"));
+      assert.equal((await illegalRows()).length, 0);
+
+      await click(d(), await rowButton(d(), "Sol Ring", "+"));
+      await eventually(d(), async () => (await illegalRows()).length === 1);
+      assert.equal(
+        await (await illegalRows())[0]!.getAttribute("title"),
+        "Restricted in Vintage: one copy at most, counting the sideboard",
+      );
+
+      // Moving one copy to the sideboard still leaves two in the deck.
+      await click(d(), await rowButton(d(), "Sol Ring", "↓"));
+      await eventually(d(), async () => (await illegalRows()).length === 2);
+      assert.equal(await text(d(), "format-issues"), "1 card not legal in Vintage");
+      await click(d(), await rowButton(d(), "Sol Ring", "×", "sideboard"));
+      await eventually(d(), async () => (await illegalRows()).length === 0);
+    });
+
     test("resting on a card name shows its image", async () => {
       await reset(d(), doranDeck());
       const name = d().findElement(By.xpath(`//span[@class="name"]/*[normalize-space()="${BOLT.name}"]`));

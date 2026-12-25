@@ -29,7 +29,8 @@ export function renderDecks(state: State) {
   deckSelect.disabled = renameButton.disabled = deleteButton.disabled = formatSelect.disabled = !deck;
 
   formatSelect.value = deck?.format ?? "";
-  const illegal = deck?.format ? illegalCards(deck).length : 0;
+  // A card on both boards counts once.
+  const illegal = deck?.format ? new Set(illegalCards(deck).map((c) => c.name)).size : 0;
   formatIssues.hidden = illegal === 0;
   formatIssues.textContent = `${illegal} ${illegal === 1 ? "card" : "cards"} not legal in ${formatName(deck?.format ?? "")}`;
 }

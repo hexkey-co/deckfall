@@ -32,17 +32,39 @@ export function formatName(format: string): string {
   return FORMATS[format] ?? format;
 }
 
-// Why a card cannot be played in a format: "banned", or "not_legal" when the
-// format never allowed it. Null when it can, when there is no format, and
-// when the card's legalities have not been fetched yet. Restricted cards
-// count as allowed here.
-export function illegality(card: Card, format: string | null | undefined): "banned" | "not_legal" | null {
+// Why the deck's format does not allow a card of the deck: "banned", or
+// "not_legal" when the format never allowed it, or "restricted" when the
+// format allows one copy and the deck holds more. Null when the card is
+// allowed, when the deck has no format, and when the card's legalities have
+// not been fetched yet.
+export type Illegality = "banned" | "not_legal" | "restricted";
+
+export function illegality(deck: Deck, card: Card): Illegality | null {
+  const format = deck.format;
   if (!format || !card.legalities) return null;
   const legality = card.legalities[format];
-  return legality === "banned" || legality === "not_legal" ? legality : null;
+  if (legality === "banned" || legality === "not_legal") return legality;
+  if (legality === "restricted" && copies(deck, card.name) > 1) return "restricted";
+  return null;
+}
+
+// Copies of a card in a deck, main deck and sideboard together, as formats
+// count them.
+function copies(deck: Deck, name: string): number {
+  return allCards(deck)
+    .filter((c) => c.name === name)
+    .reduce((sum, c) => sum + c.quantity, 0);
+}
+
+// Says why a card is not allowed, such as "Banned in Commander".
+export function describeIllegality(illegality: Illegality, format: string): string {
+  const name = formatName(format);
+  if (illegality === "banned") return `Banned in ${name}`;
+  if (illegality === "restricted") return `Restricted in ${name}: one copy at most, counting the sideboard`;
+  return `Not legal in ${name}`;
 }
 
 // The deck's cards, from both boards, that its format does not allow.
 export function illegalCards(deck: Deck): Entry[] {
-  return allCards(deck).filter((card) => illegality(card, deck.format));
+  return allCards(deck).filter((card) => illegality(deck, card));
 }
