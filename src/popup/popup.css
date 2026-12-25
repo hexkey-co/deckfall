@@ -20,6 +20,11 @@ body {
   display: none !important;
 }
 
+/* Room for each row's price when the cost is shown. */
+body.show-cost {
+  width: 400px;
+}
+
 /* In the side panel, fill the pane instead of sizing like a popup. */
 body.panel {
   width: auto;
@@ -367,9 +372,15 @@ button.danger:hover:not(:disabled) {
   gap: 4px;
 }
 
-#sort-direction {
+#sort-direction,
+#show-cost {
   width: 28px;
   padding: 0;
+}
+
+#show-cost[aria-pressed="true"] {
+  background: #e6efe8;
+  border-color: #6a9a76;
 }
 
 #cards {
@@ -470,6 +481,40 @@ body.panel #cards {
 #cards button.danger:hover:not(:disabled) {
   background: var(--danger-soft);
   color: var(--danger);
+}
+
+#cost-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 8px;
+  color: #444;
+}
+
+#cost {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  cursor: help;
+}
+
+#cost .unpriced {
+  color: #999;
+}
+
+#price-source {
+  flex: none;
+}
+
+/* Prices line up at the right of the mana costs. */
+.price {
+  min-width: 4.2em;
+  color: #777;
+  font-size: 12px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
 #filter {

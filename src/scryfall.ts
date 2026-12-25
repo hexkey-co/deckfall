@@ -2,12 +2,14 @@
 // URLs of card images and mana symbols.
 
 import type { Card, CardDetails, Legality } from "./deck.ts";
+import { PRICE_SOURCES, type PriceSource, type Prices } from "./prices.ts";
 
 const API = "https://api.scryfall.com";
 
 // The parts of Scryfall's card object Deckfall reads.
 export interface ScryfallCard {
   id: string;
+  oracle_id?: string; // the same for every printing of a card
   name: string;
   scryfall_uri: string;
   mana_cost?: string;
@@ -16,9 +18,11 @@ export interface ScryfallCard {
   oracle_text?: string;
   game_changer?: boolean;
   legalities?: Record<string, Legality>;
+  prices?: Partial<Record<"usd" | "usd_foil" | "usd_etched" | "eur" | "eur_foil" | "tix", string | null>>;
   image_uris?: { normal: string };
   card_faces?: {
     name?: string;
+    oracle_id?: string;
     mana_cost?: string;
     cmc?: number;
     type_line?: string;
@@ -56,6 +60,9 @@ function details(data: ScryfallCard): CardDetails {
 const pause = () => new Promise((resolve) => setTimeout(resolve, 100));
 
 const COLLECTION_SIZE = 75; // the most cards /cards/collection takes per request
+// The most cards one price search names: Scryfall reads about 1,000
+// characters of a query, and each card takes 49.
+const SEARCH_SIZE = 20;
 
 const chunks = <T>(items: T[], size: number) =>
   Array.from({ length: Math.ceil(items.length / size) }, (_, i) => items.slice(i * size, (i + 1) * size));
@@ -77,12 +84,64 @@ async function collection(identifiers: ({ id: string } | { name: string })[]): P
   return cards;
 }
 
+const oracleId = (data: ScryfallCard) => data.oracle_id ?? data.card_faces?.[0]?.oracle_id;
+
+// A printing's price at a store: its regular price, or its foil one when it
+// was printed only in foil.
+export function priceIn(data: ScryfallCard, source: PriceSource): number | null {
+  const p = data.prices ?? {};
+  const price = { usd: p.usd ?? p.usd_foil ?? p.usd_etched, eur: p.eur ?? p.eur_foil, tix: p.tix }[source];
+  return price == null ? null : Number(price);
+}
+
+// The cheapest printing's price at each store for every card named by oracle
+// id, as a Map from oracle id. Scryfall's prefer:usd-low (and eur, tix)
+// picks each card's cheapest printing, so each store takes one search per 20
+// cards. The three stores' searches run together, within Scryfall's limit of
+// ten requests a second. Throws when Scryfall cannot be reached.
+async function fetchPrices(oracleIds: string[]): Promise<Map<string, Prices>> {
+  const prices = new Map<string, Prices>(oracleIds.map((id) => [id, { usd: null, eur: null, tix: null }]));
+  const search = async (ids: string, source: PriceSource) => {
+    const query = new URLSearchParams({ q: `(${ids}) prefer:${source}-low`, unique: "cards" });
+    const response = await fetch(`${API}/cards/search?${query}`);
+    if (response.status === 404) return; // none of these cards
+    if (!response.ok) throw new Error(`Scryfall answered ${response.status}`);
+    for (const data of ((await response.json()) as { data: ScryfallCard[] }).data) {
+      const entry = prices.get(oracleId(data) ?? "");
+      if (entry) entry[source] = priceIn(data, source);
+    }
+  };
+  for (const chunk of chunks(oracleIds, SEARCH_SIZE)) {
+    await pause();
+    const ids = chunk.map((id) => `oracleid:${id}`).join(" or ");
+    await Promise.all((Object.keys(PRICE_SOURCES) as PriceSource[]).map((source) => search(ids, source)));
+  }
+  return prices;
+}
+
+// The details of Scryfall card objects, as a Map from Scryfall id, with
+// prices when they could be fetched; without them, they are fetched again
+// later.
+async function detailsOf(cards: ScryfallCard[]): Promise<Map<string, CardDetails>> {
+  let prices: Map<string, Prices> | null = null;
+  try {
+    prices = await fetchPrices([...new Set(cards.map(oracleId).filter((id) => id !== undefined))]);
+  } catch {
+    // Leave the cards without prices.
+  }
+  return new Map(
+    cards.map((data) => {
+      const found = prices?.get(oracleId(data) ?? "");
+      return [data.id, found ? { ...details(data), prices: found } : details(data)];
+    }),
+  );
+}
+
 // Card details as a Map from Scryfall id to details, missing the cards
 // Scryfall could not find, or all of them when it cannot be reached.
 export async function fetchDetails(scryfallIds: string[]): Promise<Map<string, CardDetails>> {
   try {
-    const cards = await collection(scryfallIds.map((id) => ({ id })));
-    return new Map(cards.map((data) => [data.id, details(data)]));
+    return await detailsOf(await collection(scryfallIds.map((id) => ({ id }))));
   } catch {
     return new Map();
   }
@@ -119,6 +178,8 @@ export async function findCards(names: string[]): Promise<Map<string, Card | nul
     byName.set(name.toLowerCase(), data);
   }
 
+  const cards = [...new Set(byName.values())];
+  const detailsById = await detailsOf(cards);
   return new Map(
     names.map((name) => {
       const data = byName.get(name.toLowerCase());
@@ -130,7 +191,7 @@ export async function findCards(names: string[]): Promise<Map<string, Card | nul
           name: data.name,
           image: (data.image_uris ?? data.card_faces?.[0]?.image_uris)?.normal ?? null,
           uri: data.scryfall_uri.split("?")[0],
-          ...details(data),
+          ...detailsById.get(data.id)!,
         },
       ];
     }),

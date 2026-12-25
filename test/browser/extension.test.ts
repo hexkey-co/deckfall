@@ -32,6 +32,7 @@ const DORAN: Entry = {
   legalities: { commander: "legal", modern: "not_legal" },
   deckLimit: null,
   gameChanger: false,
+  prices: { usd: 1.5, eur: 1.25, tix: null },
   quantity: 1,
 };
 const CHAPEL: Entry = {
@@ -43,6 +44,7 @@ const CHAPEL: Entry = {
   legalities: { commander: "legal", modern: "legal" },
   deckLimit: null,
   gameChanger: false,
+  prices: { usd: 1.5, eur: 1.25, tix: null },
   quantity: 1,
 };
 
@@ -91,6 +93,8 @@ for (const name of ["firefox", "chrome"] satisfies BrowserName[]) {
       assert.equal(bolt?.typeLine, "Instant");
       assert.equal(bolt?.manaValue, 1);
       assert.equal(bolt?.legalities?.commander, "legal");
+      // Lightning Bolt has many printings; the cheapest costs well under $5.
+      assert.ok(typeof bolt?.prices?.usd === "number" && bolt.prices.usd < 5, JSON.stringify(bolt?.prices));
       await eventually(d(), async () => /CREATURES.*INSTANTS.*LANDS/.test(await listText(d())));
     });
 
@@ -297,6 +301,38 @@ for (const name of ["firefox", "chrome"] satisfies BrowserName[]) {
       await d().findElement(By.css("#format option[value=legacy]")).click();
       await eventually(d(), async () => (await badged()).length === 0);
       assert.equal(await d().findElement(By.id("game-changers")).isDisplayed(), false);
+    });
+
+    test("the $ button shows the deck's estimated cost at the chosen store, and each row's price", async () => {
+      const state = doranDeck();
+      deckOf(state).sideboard!.push({ ...CHAPEL, id: "x-sb", name: "Negate", prices: { usd: 0.25, eur: 0.1, tix: 0.01 } });
+      await reset(d(), state);
+      // Prices stay hidden until asked for.
+      assert.equal(await d().findElement(By.id("cost-row")).isDisplayed(), false);
+      assert.equal((await d().findElements(By.css(".price"))).length, 0);
+      await d().findElement(By.id("show-cost")).click();
+      // Doran and the Chapel cost $1.50 each; Bolt's prices are not fetched yet.
+      assert.equal(await text(d(), "cost"), "≈ $3.00 · SB $0.25 · 1 unpriced");
+      const priceOn = async (name: string) =>
+        (await d().findElement(By.xpath(`//li[.//span[@class="name"][normalize-space()="${name}"]]/span[@class="price"]`))).getText();
+      assert.equal(await priceOn(DORAN.name), "$1.50");
+      assert.equal(await priceOn(BOLT.name), "–");
+
+      await d().findElement(By.css("#price-source option[value=eur]")).click();
+      await eventually(d(), async () => (await text(d(), "cost")) === "≈ €2.50 · SB €0.10 · 1 unpriced");
+      // Doran and the Chapel have no MTGO price.
+      await d().findElement(By.css("#price-source option[value=tix]")).click();
+      await eventually(d(), async () => (await text(d(), "cost")) === "≈ 0.00 tix · SB 0.01 tix · 3 unpriced");
+
+      // The choice is kept for the next time the deck view opens.
+      await d().navigate().refresh();
+      await d().sleep(800);
+      assert.equal(await d().findElement(By.id("price-source")).getAttribute("value"), "tix");
+      assert.equal(await d().findElement(By.id("cost-row")).isDisplayed(), true);
+
+      await d().findElement(By.id("show-cost")).click();
+      await eventually(d(), async () => (await d().findElements(By.css(".price"))).length === 0);
+      assert.equal(await d().findElement(By.id("cost-row")).isDisplayed(), false);
     });
 
     test("resting on a card name shows its image", async () => {

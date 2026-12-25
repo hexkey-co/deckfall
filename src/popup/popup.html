@@ -86,7 +86,12 @@
           </select>
         </label>
         <button id="sort-direction" type="button"></button>
+        <button id="show-cost" type="button" aria-pressed="false">$</button>
       </span>
+    </div>
+    <div id="cost-row" hidden>
+      <span id="cost"></span>
+      <select id="price-source" aria-label="Price source"></select>
     </div>
     <input id="filter" type="search" placeholder="Filter by name or type" aria-label="Filter cards" hidden />
     <ul id="cards"></ul>

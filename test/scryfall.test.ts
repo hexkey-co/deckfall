@@ -4,16 +4,18 @@ import { findCards, type ScryfallCard } from "../src/scryfall.ts";
 
 // A fake Scryfall holding a few cards, answering the requests findCards makes
 // the way the real one does, and recording them.
-const card = (name: string, oracle: string, faces?: string[]): ScryfallCard => ({
+const card = (name: string, oracle: string, faces?: string[], usd?: string): ScryfallCard => ({
   id: `id-${oracle}`,
+  oracle_id: oracle,
   name,
   scryfall_uri: `https://scryfall.com/card/${oracle}?utm=x`,
   type_line: "Instant",
   card_faces: faces?.map((n) => ({ name: n })),
+  prices: { usd: usd ?? null, eur: null, tix: null },
 });
 const CARDS = [
-  card("Lightning Bolt", "bolt"),
-  card("Dusk // Dawn", "dusk", ["Dusk", "Dawn"]),
+  card("Lightning Bolt", "bolt", undefined, "0.62"),
+  card("Dusk // Dawn", "dusk", ["Dusk", "Dawn"], "0.26"),
   card("Fire // Ice", "fire", ["Fire", "Ice"]),
 ];
 // Like the real one, the collection matches names by face, and misses the
@@ -37,12 +39,16 @@ function fakeScryfall(cards = CARDS) {
       const found = cards.find((c) => c.name.toLowerCase() === searchParams.get("exact")!.toLowerCase());
       return found ? json(found) : json({ object: "error" }, 404);
     }
+    if (pathname === "/cards/search") {
+      const ids = [...searchParams.get("q")!.matchAll(/oracleid:(\w+)/g)].map((m) => m[1]);
+      return json({ data: cards.filter((c) => ids.includes(c.oracle_id!)) });
+    }
     throw new Error(`unexpected ${pathname}`);
   }) as typeof fetch;
 }
 afterEach(() => (globalThis.fetch = realFetch));
 
-test("finds cards by full name, face, or any case in a few batched requests", async () => {
+test("finds cards by full name, face, or any case in a few batched requests, with prices", async () => {
   fakeScryfall();
   const found = await findCards(["Lightning Bolt", "lightning bolt", "Dusk // Dawn", "Fire", "Notacardatallzz"]);
   assert.equal(found.get("Lightning Bolt")?.name, "Lightning Bolt");
@@ -51,10 +57,18 @@ test("finds cards by full name, face, or any case in a few batched requests", as
   assert.equal(found.get("Dusk // Dawn")?.name, "Dusk // Dawn");
   assert.equal(found.get("Fire")?.name, "Fire // Ice");
   assert.equal(found.get("Notacardatallzz"), null);
+  assert.deepEqual(found.get("Dusk // Dawn")?.prices, { usd: 0.26, eur: null, tix: null });
   assert.equal(found.get("Lightning Bolt")?.uri, "https://scryfall.com/card/bolt");
-  // One collection request, one for front faces, and one named lookup for
-  // the unknown name.
-  assert.deepEqual(requests, ["/cards/collection", "/cards/collection", "/cards/named"]);
+  // One collection request, one for front faces, one named lookup for the
+  // unknown name, and one price search per store.
+  assert.deepEqual(requests, [
+    "/cards/collection",
+    "/cards/collection",
+    "/cards/named",
+    "/cards/search",
+    "/cards/search",
+    "/cards/search",
+  ]);
 });
 
 test("names the collection misses are looked up one at a time", async () => {
@@ -66,7 +80,15 @@ test("names the collection misses are looked up one at a time", async () => {
   assert.ok(requests.includes("/cards/named"));
 });
 
-test("an unreachable Scryfall throws", async () => {
+test("cards keep their details without prices when the price search fails, but an unreachable Scryfall throws", async () => {
+  fakeScryfall();
+  const fake = globalThis.fetch;
+  globalThis.fetch = ((url: string, init?: RequestInit) =>
+    url.includes("/cards/search") ? Promise.reject(new TypeError("offline")) : fake(url, init)) as typeof fetch;
+  const found = await findCards(["Lightning Bolt"]);
+  assert.equal(found.get("Lightning Bolt")?.typeLine, "Instant");
+  assert.equal(found.get("Lightning Bolt")?.prices, undefined);
+
   globalThis.fetch = (() => Promise.reject(new TypeError("offline"))) as typeof fetch;
   await assert.rejects(findCards(["Lightning Bolt"]));
 });

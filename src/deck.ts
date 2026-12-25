@@ -2,7 +2,8 @@
 // the state object. store.ts saves the result; nothing here touches storage.
 //
 //   { activeDeckId, decks: [{ id, name, format, cards: [entry], sideboard: [entry] }] }
-//   entry: { id, name, manaCost, manaValue, typeLine, legalities, deckLimit, gameChanger, image, uri, quantity }
+//   entry: { id, name, manaCost, manaValue, typeLine, legalities, deckLimit, gameChanger, prices, image, uri,
+//            quantity }
 //
 // cards is the main deck. Decks saved before sideboards existed have no
 // sideboard property; boardOf treats it as empty. A board is named by its
@@ -13,13 +14,16 @@
 // such as "{1}{R} // {R}", manaValue its number, such as 2, and typeLine the
 // card's types, such as "Creature — Human Wizard // Instant", and legalities
 // its legality in each format Scryfall knows, such as { commander: "legal" }.
-// deckLimit is what the card's text says about its copies in a deck, and
-// gameChanger whether it is on Commander's Game Changers list. All are missing
-// when the API could not be reached; legalities, deckLimit, and gameChanger
-// are also missing for cards saved before Deckfall kept them.
+// deckLimit is what the card's text says about its copies in a deck,
+// gameChanger whether it is on Commander's Game Changers list, and prices its
+// cheapest printing's price at each store (see prices.ts). All are missing
+// when the API could not be reached; legalities, deckLimit, gameChanger, and
+// prices are also missing for cards saved before Deckfall kept them.
 //
 // format is Scryfall's key for the format the deck is built for, such as
 // "commander", or missing for a deck without one.
+
+import type { Prices } from "./prices.ts";
 
 // A card as Scryfall describes it. The details are missing for cards added
 // while Scryfall's API could not be reached.
@@ -40,6 +44,9 @@ export interface CardDetails {
   // nothing, which the format's limit covers.
   deckLimit: number | "any" | null;
   gameChanger: boolean;
+  // The cheapest printing's price at each store. Missing when the prices
+  // could not be fetched with the rest.
+  prices?: Prices;
 }
 
 // Scryfall's word for whether a card may be played in a format.
@@ -109,7 +116,8 @@ export const lacksDetails = (card: Card) =>
   card.typeLine == null ||
   card.legalities == null ||
   card.deckLimit === undefined ||
-  card.gameChanger === undefined;
+  card.gameChanger === undefined ||
+  card.prices === undefined;
 
 // Adds an empty deck and makes it the active deck.
 export function createDeck(state: State, name: string): Deck {

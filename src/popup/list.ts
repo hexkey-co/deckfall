@@ -15,6 +15,7 @@ import {
   type State,
 } from "../deck.ts";
 import { describeIllegality, isGameChanger } from "../formats.ts";
+import { cost, formatPrice, PRICE_SOURCES, type PriceSource, priceOf } from "../prices.ts";
 import { symbolUrl } from "../scryfall.ts";
 import * as store from "../store.ts";
 import { cardCount, CATEGORIES, category, compareBy, matchesFilter, type SortField } from "./cards.ts";
@@ -30,6 +31,9 @@ const sort = byId<HTMLSelectElement>("sort");
 const sortDirection = byId<HTMLButtonElement>("sort-direction");
 const filter = byId<HTMLInputElement>("filter");
 const noMatches = byId("no-matches");
+const costRow = byId("cost-row");
+const costText = byId("cost");
+const priceSource = byId<HTMLSelectElement>("price-source");
 
 // The last state rendered, to render again when the sort or filter changes.
 let current: State | null = null;
@@ -45,6 +49,21 @@ function renderSortDirection() {
   sortDirection.setAttribute("aria-label", descending ? "Sort descending" : "Sort ascending");
 }
 renderSortDirection();
+
+// The store prices come from is a view preference too.
+priceSource.append(...Object.entries(PRICE_SOURCES).map(([key, { store, unit }]) => new Option(`${store} (${unit})`, key)));
+priceSource.value = localStorage.getItem("deckfall.priceSource") ?? "usd";
+const source = () => priceSource.value as PriceSource;
+
+// Prices stay out of the way until the $ button asks for them.
+const showCostButton = byId<HTMLButtonElement>("show-cost");
+let showCost = localStorage.getItem("deckfall.showCost") === "true";
+function renderShowCost() {
+  showCostButton.setAttribute("aria-pressed", String(showCost));
+  showCostButton.title = showCost ? "Hide the deck's cost" : "Show the deck's cost";
+  document.body.classList.toggle("show-cost", showCost);
+}
+renderShowCost();
 
 export function renderList(state: State) {
   current = state;
@@ -67,6 +86,8 @@ export function renderList(state: State) {
     cardCount(count(deck.cards)) + (deck.sideboard?.length ? ` · ${count(deck.sideboard)} in sideboard` : "");
   empty.hidden = hasCards;
   filter.hidden = !hasCards;
+  costRow.hidden = !hasCards || !showCost;
+  if (showCost) renderCost(deck);
 
   // The filter narrows the list; the summary above keeps the deck's totals,
   // and each heading counts the cards it shows.
@@ -89,6 +110,29 @@ export function renderList(state: State) {
         ]
       : []),
   );
+}
+
+// The deck's estimated cost at the chosen store: the main deck, then the
+// sideboard, and how many cards have no price there.
+function renderCost(deck: Deck) {
+  const main = cost(deck.cards, source());
+  const side = cost(deck.sideboard ?? [], source());
+  const unpriced = main.unpriced + side.unpriced;
+  costText.replaceChildren(
+    `≈ ${formatPrice(main.total, source())}`,
+    ...(deck.sideboard?.length ? [` · SB ${formatPrice(side.total, source())}`] : []),
+  );
+  if (unpriced) {
+    const note = document.createElement("span");
+    note.className = "unpriced";
+    note.textContent = ` · ${unpriced} unpriced`;
+    costText.append(note);
+  }
+  costText.title =
+    `The cheapest printing of each card at ${PRICE_SOURCES[source()].store}, from Scryfall's daily prices, for the ` +
+    `main deck${deck.sideboard?.length ? " and, after SB, the sideboard" : ""}.` +
+    (unpriced ? ` ${cardCount(unpriced)} without a price there are left out.` : "") +
+    " Refresh fetches the prices again.";
 }
 
 // Empties the filter, as when switching to another deck.
@@ -121,6 +165,21 @@ function manaCost(cost: string) {
     symbol.src = symbolUrl(part);
     symbol.alt = part;
     span.append(symbol);
+  }
+  return span;
+}
+
+// What a row's copies cost at the chosen store, with one copy's price on hover.
+function rowPrice(card: Entry) {
+  const span = document.createElement("span");
+  span.className = "price";
+  const price = priceOf(card, source());
+  if (price === null) {
+    span.textContent = "–";
+    span.title = card.prices ? `No ${PRICE_SOURCES[source()].store} price` : "Price not fetched yet";
+  } else {
+    span.textContent = formatPrice(price * card.quantity, source());
+    span.title = `${formatPrice(price, source())} each, cheapest printing`;
   }
   return span;
 }
@@ -186,6 +245,7 @@ function cardRow(deck: Deck, card: Entry, board: Board) {
     name,
     ...badges,
     manaCost(card.manaCost ?? ""),
+    ...(showCost ? [rowPrice(card)] : []),
     board === "sideboard"
       ? rowButton("↑", "Move one copy to the main deck", change((s) => moveCard(s, deck.id, card.name, "sideboard", "cards")))
       : rowButton("↓", "Move one copy to the sideboard", change((s) => moveCard(s, deck.id, card.name, "cards", "sideboard"))),
@@ -215,6 +275,18 @@ filter.addEventListener("keydown", (event) => {
 
 sort.addEventListener("change", () => {
   localStorage.setItem("deckfall.sort", sort.value);
+  renderAgain();
+});
+
+showCostButton.addEventListener("click", () => {
+  showCost = !showCost;
+  localStorage.setItem("deckfall.showCost", String(showCost));
+  renderShowCost();
+  renderAgain();
+});
+
+priceSource.addEventListener("change", () => {
+  localStorage.setItem("deckfall.priceSource", priceSource.value);
   renderAgain();
 });
 
