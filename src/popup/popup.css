@@ -391,6 +391,12 @@ button.danger:hover:not(:disabled) {
   overflow-y: auto;
 }
 
+/* macOS draws the scrollbar over the content while the pointer is on the
+   list; keep the row buttons clear of it. */
+#cards.scrolls {
+  padding-right: 12px;
+}
+
 body.panel #cards {
   max-height: none;
 }
@@ -420,6 +426,12 @@ body.panel #cards {
   letter-spacing: 0.04em;
 }
 
+/* The count sits in a box as wide as the row buttons, centred over the ×. */
+#cards li.category > span {
+  min-width: 24px;
+  text-align: center;
+}
+
 /* The sideboard follows the main deck's categories, set apart from them. */
 #cards li.category.sideboard {
   margin-top: 12px;
@@ -427,8 +439,10 @@ body.panel #cards {
   color: #333;
 }
 
+/* As wide as the deck's widest quantity: its digits, then the ×. */
 .quantity {
-  width: 2.5em;
+  flex: none;
+  width: calc(var(--quantity-digits, 1) * 1ch + 0.75em);
   text-align: right;
   font-variant-numeric: tabular-nums;
 }

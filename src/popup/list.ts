@@ -94,6 +94,9 @@ export function renderList(state: State) {
   const cards = deck.cards.filter((c) => matchesFilter(c, filter.value));
   const sideboard = (deck.sideboard ?? []).filter((c) => matchesFilter(c, filter.value));
   noMatches.hidden = !hasCards || cards.length + sideboard.length > 0;
+  // Quantities are as wide as the deck's widest, so "1×" needs no room for "10×".
+  const digits = Math.max(1, ...allCards(deck).map((c) => String(c.quantity).length));
+  cardList.style.setProperty("--quantity-digits", String(digits));
 
   // Sorting before grouping keeps the chosen order within each category.
   const compare = compareBy(sortField(), descending);
@@ -110,6 +113,7 @@ export function renderList(state: State) {
         ]
       : []),
   );
+  cardList.classList.toggle("scrolls", cardList.scrollHeight > cardList.clientHeight);
 }
 
 // The deck's estimated cost at the chosen store: the main deck, then the
