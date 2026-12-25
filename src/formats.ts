@@ -101,3 +101,17 @@ export function describeIllegality(deck: Deck, card: Entry): string | null {
 export function illegalCards(deck: Deck): Entry[] {
   return allCards(deck).filter((card) => illegality(deck, card));
 }
+
+// Whether a card is one of Commander's Game Changers in this deck. They are
+// legal, but Commander's brackets limit how many a deck holds: none in
+// brackets 1 and 2, three in bracket 3, six in bracket 4, any in bracket 5.
+// Only Commander decks mark them.
+export function isGameChanger(deck: Deck, card: Card): boolean {
+  return deck.format === "commander" && card.gameChanger === true;
+}
+
+// The names of the Game Changers in a Commander deck's main deck. The
+// sideboard is not part of a Commander deck, so its cards do not count.
+export function gameChangers(deck: Deck): string[] {
+  return deck.cards.filter((card) => isGameChanger(deck, card)).map((c) => c.name);
+}

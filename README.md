@@ -17,6 +17,8 @@ A browser extension for building Magic decks while you search [Scryfall](https:/
   cards; one in Commander and other singleton formats, which have no sideboard, so cards there are only being
   considered and only bans apply to them. Basic lands have no limit, and cards like Relentless Rats or Seven
   Dwarves allow what their text says.
+- Commander decks badge Commander's Game Changers with **GC** and count them beside the format, since the
+  brackets limit them: none in brackets 1 and 2, three in bracket 3, six in bracket 4.
 - Card details come from Scryfall's API. Cards added while it was unreachable get their details the next time
   the browser starts, or from **Retry**; **Refresh** fetches the active deck's details again.
 

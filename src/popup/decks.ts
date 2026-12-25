@@ -2,7 +2,7 @@
 // decks, and the format the active deck is built for.
 
 import { activeDeck, createDeck, deleteDeck, renameDeck, setActiveDeck, setFormat, type State } from "../deck.ts";
-import { FORMATS, formatName, illegalCards } from "../formats.ts";
+import { FORMATS, formatName, gameChangers, illegalCards } from "../formats.ts";
 import * as store from "../store.ts";
 import { byId } from "./dom.ts";
 import { clearFilter } from "./list.ts";
@@ -18,6 +18,7 @@ const newDeckForm = byId<HTMLFormElement>("new-deck-form");
 const newDeckName = byId<HTMLInputElement>("new-deck-name");
 const formatSelect = byId<HTMLSelectElement>("format");
 const formatIssues = byId("format-issues");
+const gameChangerCount = byId("game-changers");
 
 formatSelect.append(new Option("None", ""), ...Object.entries(FORMATS).map(([key, name]) => new Option(name, key)));
 
@@ -33,6 +34,11 @@ export function renderDecks(state: State) {
   const illegal = deck?.format ? new Set(illegalCards(deck).map((c) => c.name)).size : 0;
   formatIssues.hidden = illegal === 0;
   formatIssues.textContent = `${illegal} ${illegal === 1 ? "card" : "cards"} not legal in ${formatName(deck?.format ?? "")}`;
+
+  const changers = deck ? gameChangers(deck) : [];
+  gameChangerCount.hidden = changers.length === 0;
+  gameChangerCount.textContent = `${changers.length} Game ${changers.length === 1 ? "Changer" : "Changers"}`;
+  gameChangerCount.title = `${changers.join(", ")}\nBrackets 1 and 2 allow none, bracket 3 up to three, bracket 4 up to six.`;
 }
 
 formatSelect.addEventListener("change", () => {

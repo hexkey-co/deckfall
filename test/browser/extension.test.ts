@@ -31,6 +31,7 @@ const DORAN: Entry = {
   uri: "https://scryfall.com/card/tsr/277",
   legalities: { commander: "legal", modern: "not_legal" },
   deckLimit: null,
+  gameChanger: false,
   quantity: 1,
 };
 const CHAPEL: Entry = {
@@ -41,6 +42,7 @@ const CHAPEL: Entry = {
   typeLine: "Land",
   legalities: { commander: "legal", modern: "legal" },
   deckLimit: null,
+  gameChanger: false,
   quantity: 1,
 };
 
@@ -83,6 +85,7 @@ for (const name of ["firefox", "chrome"] satisfies BrowserName[]) {
       const saved = deckOf((await stored(d())).deckfall);
       // Relentless Rats' text says a deck can have any number of it.
       assert.equal(saved.sideboard?.[0]?.deckLimit, "any");
+      assert.equal(saved.sideboard?.[0]?.gameChanger, false);
       const bolt = saved.cards.find((c) => c.name === BOLT.name);
       assert.equal(bolt?.deckLimit, null);
       assert.equal(bolt?.typeLine, "Instant");
@@ -206,6 +209,29 @@ for (const name of ["firefox", "chrome"] satisfies BrowserName[]) {
       await click(d(), await rowButton(d(), "Sol Ring", "↓"));
       await eventually(d(), async () => (await illegalRows()).length === 0);
       assert.match(await listText(d()), /SIDEBOARD \| 1 \| 1× \| Sol Ring/);
+    });
+
+    test("Commander decks badge their Game Changers and count them beside the format", async () => {
+      const state = doranDeck();
+      const deck = deckOf(state);
+      deck.format = "commander";
+      const rhystic = { id: "x-rhystic", name: "Rhystic Study", typeLine: "Enchantment", manaValue: 3, legalities: { commander: "legal" as const }, deckLimit: null, gameChanger: true, quantity: 1 };
+      deck.cards.push(rhystic);
+      deck.sideboard!.push({ ...rhystic, id: "x-rift", name: "Cyclonic Rift", typeLine: "Instant" });
+      await reset(d(), state);
+
+      const badged = async () => {
+        const rows = await d().findElements(By.xpath('//li[span[@class="game-changer"]]//span[@class="name"]'));
+        return Promise.all(rows.map((r) => r.getText()));
+      };
+      // The sideboard's Cyclonic Rift is marked but not counted: it is not in a Commander deck.
+      assert.deepEqual(await badged(), ["Rhystic Study", "Cyclonic Rift"]);
+      assert.equal(await text(d(), "game-changers"), "1 Game Changer");
+      assert.equal(await d().findElements(By.css("#cards li.illegal")).then((r) => r.length), 0);
+
+      await d().findElement(By.css("#format option[value=legacy]")).click();
+      await eventually(d(), async () => (await badged()).length === 0);
+      assert.equal(await d().findElement(By.id("game-changers")).isDisplayed(), false);
     });
 
     test("resting on a card name shows its image", async () => {

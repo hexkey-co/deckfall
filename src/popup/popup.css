@@ -135,6 +135,24 @@ body:not(.panel) {
   font-weight: 500;
 }
 
+#game-changers {
+  color: var(--accent);
+  font-weight: 500;
+  cursor: help;
+}
+
+/* Marks a Commander Game Changer beside its name. */
+.game-changer {
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: help;
+}
+
 #deck-actions {
   display: flex;
   gap: 6px;

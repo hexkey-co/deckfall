@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Deck, Entry } from "../src/deck.ts";
-import { describeIllegality, illegalCards, illegality } from "../src/formats.ts";
+import { describeIllegality, gameChangers, illegalCards, illegality, isGameChanger } from "../src/formats.ts";
 import { parseDeckLimit } from "../src/scryfall.ts";
 
 const solRing: Entry = {
@@ -141,4 +141,19 @@ test("a card's text gives its own copy limit", () => {
   assert.equal(parseDeckLimit("A deck can have up to seven cards named Seven Dwarves.\nSeven Dwarves gets +1/+1"), 7);
   assert.equal(parseDeckLimit("A deck can have up to nine cards named Nazgûl."), 9);
   assert.equal(parseDeckLimit("Lightning Bolt deals 3 damage to any target."), null);
+});
+
+test("Game Changers count only in Commander, and not on the sideboard", () => {
+  const rhystic: Entry = { ...fetched("Rhystic Study", 1), gameChanger: true };
+  const tutor: Entry = { ...fetched("Demonic Tutor", 1), gameChanger: true };
+  const ring: Entry = { ...fetched("Sol Ring", 1), gameChanger: false };
+  const deck = deckIn("commander", [rhystic, ring, tutor], [{ ...rhystic }, { ...fetched("Cyclonic Rift", 1), gameChanger: true }]);
+  assert.deepEqual(gameChangers(deck), ["Rhystic Study", "Demonic Tutor"]);
+  assert.ok(isGameChanger(deck, deck.sideboard![1]!)); // still marked while being considered
+  assert.ok(!isGameChanger(deck, ring));
+  // Game Changers are a Commander list; other formats do not mark them.
+  assert.deepEqual(gameChangers({ ...deck, format: "legacy" }), []);
+  assert.deepEqual(gameChangers({ ...deck, format: null }), []);
+  // They are legal: being one does not make a card illegal.
+  assert.deepEqual(illegalCards(deck), []);
 });

@@ -13,7 +13,7 @@ import {
   removeCard,
   type State,
 } from "../deck.ts";
-import { describeIllegality } from "../formats.ts";
+import { describeIllegality, isGameChanger } from "../formats.ts";
 import { symbolUrl } from "../scryfall.ts";
 import * as store from "../store.ts";
 import { cardCount, CATEGORIES, category, compareBy, matchesFilter, type SortField } from "./cards.ts";
@@ -163,11 +163,21 @@ function cardRow(deck: Deck, card: Entry, board: Board) {
   text.textContent = card.name;
   name.append(text);
   attachPreview(item, text, card);
+  // Beside the name rather than in it, so a long name cannot hide it.
+  const badges: HTMLElement[] = [];
+  if (isGameChanger(deck, card)) {
+    const badge = document.createElement("span");
+    badge.className = "game-changer";
+    badge.textContent = "GC";
+    badge.title = "Game Changer: Commander brackets 1 and 2 allow none, bracket 3 up to three, bracket 4 up to six";
+    badges.push(badge);
+  }
 
   const change = (apply: (state: State) => void) => () => store.update(apply);
   item.append(
     quantity,
     name,
+    ...badges,
     manaCost(card.manaCost ?? ""),
     board === "sideboard"
       ? rowButton("↑", "Move one copy to the main deck", change((s) => moveCard(s, deck.id, card.name, "sideboard", "cards")))

@@ -15,6 +15,7 @@ interface ScryfallCard {
   cmc?: number;
   type_line?: string;
   oracle_text?: string;
+  game_changer?: boolean;
   legalities?: Record<string, Legality>;
   image_uris?: { normal: string };
   card_faces?: {
@@ -47,6 +48,7 @@ function details(data: ScryfallCard): CardDetails {
     typeLine: data.type_line ?? data.card_faces?.[0]?.type_line ?? null,
     legalities: data.legalities ?? {},
     deckLimit: parseDeckLimit(data.oracle_text ?? data.card_faces?.map((f) => f.oracle_text ?? "").join("\n") ?? ""),
+    gameChanger: data.game_changer ?? false,
   };
 }
 
