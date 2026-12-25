@@ -32,36 +32,69 @@ export function formatName(format: string): string {
   return FORMATS[format] ?? format;
 }
 
-// Why the deck's format does not allow a card of the deck: "banned", or
-// "not_legal" when the format never allowed it, or "restricted" when the
-// format allows one copy and the deck holds more. Null when the card is
-// allowed, when the deck has no format, and when the card's legalities have
-// not been fetched yet.
-export type Illegality = "banned" | "not_legal" | "restricted";
+// Formats that allow one copy of each card; the rest allow four. These are
+// Commander and its relatives, which also have no sideboard.
+const SINGLETON = new Set(["commander", "brawl", "standardbrawl", "oathbreaker", "paupercommander", "duel", "predh", "gladiator"]);
 
-export function illegality(deck: Deck, card: Card): Illegality | null {
+// Whether a format plays with a sideboard. In those that do not, Deckfall's
+// sideboard holds cards being considered, which are not part of the deck.
+export const hasSideboard = (format: string) => !SINGLETON.has(format);
+
+// How many copies of a card a format allows, or null for no limit. Basic lands and cards whose text says so, such as Relentless
+// Rats, have no limit; others whose text names a number, such as Seven
+// Dwarves, may have that many. Restricted cards are covered by illegality.
+export function copyLimit(card: Card, format: string): number | null {
+  const types = (card.typeLine ?? "").split(" // ")[0]!.split(" — ")[0]!.split(" ");
+  if (types.includes("Basic") || card.deckLimit === "any") return null;
+  if (typeof card.deckLimit === "number") return card.deckLimit;
+  return SINGLETON.has(format) ? 1 : 4;
+}
+
+// Why the deck's format does not allow a card of the deck: "banned", or
+// "not_legal" when the format never allowed it, "restricted" when the format
+// allows one copy and the deck holds more, or "too_many" when the deck holds
+// more copies than the format allows of any card.
+export type Illegality = "banned" | "not_legal" | "restricted" | "too_many";
+
+// Null when the card is allowed, when the deck has no format, and when the
+// card's details have not been fetched yet. In formats without a sideboard,
+// sideboard cards are only checked for being allowed at all.
+export function illegality(deck: Deck, card: Entry): Illegality | null {
   const format = deck.format;
   if (!format || !card.legalities) return null;
   const legality = card.legalities[format];
   if (legality === "banned" || legality === "not_legal") return legality;
-  if (legality === "restricted" && copies(deck, card.name) > 1) return "restricted";
-  return null;
+  if (!hasSideboard(format) && !deck.cards.includes(card)) return null;
+  const held = copies(deck, card.name, format);
+  if (legality === "restricted") return held > 1 ? "restricted" : null;
+  // Without these, the card could be a basic land or name its own limit.
+  if (card.typeLine == null || card.deckLimit === undefined) return null;
+  const limit = copyLimit(card, format);
+  return limit !== null && held > limit ? "too_many" : null;
 }
 
-// Copies of a card in a deck, main deck and sideboard together, as formats
-// count them.
-function copies(deck: Deck, name: string): number {
-  return allCards(deck)
+// Copies of a card in a deck as its format counts them: main deck and
+// sideboard together, or only the main deck in formats without a sideboard.
+function copies(deck: Deck, name: string, format: string): number {
+  return (hasSideboard(format) ? allCards(deck) : deck.cards)
     .filter((c) => c.name === name)
     .reduce((sum, c) => sum + c.quantity, 0);
 }
 
-// Says why a card is not allowed, such as "Banned in Commander".
-export function describeIllegality(illegality: Illegality, format: string): string {
+const copiesText = (n: number) => (n === 1 ? "one copy" : `${n} copies`);
+
+// Says why the deck's format does not allow a card, such as "Banned in
+// Commander", or null when it does.
+export function describeIllegality(deck: Deck, card: Entry): string | null {
+  const problem = illegality(deck, card);
+  if (!problem) return null;
+  const format = deck.format!;
   const name = formatName(format);
-  if (illegality === "banned") return `Banned in ${name}`;
-  if (illegality === "restricted") return `Restricted in ${name}: one copy at most, counting the sideboard`;
-  return `Not legal in ${name}`;
+  if (problem === "banned") return `Banned in ${name}`;
+  if (problem === "not_legal") return `Not legal in ${name}`;
+  const counting = hasSideboard(format) ? ", counting the sideboard" : "";
+  if (problem === "restricted") return `Restricted in ${name}: one copy at most${counting}`;
+  return `${name} allows ${copiesText(copyLimit(card, format)!)} at most${counting}`;
 }
 
 // The deck's cards, from both boards, that its format does not allow.

@@ -2,7 +2,7 @@
 // the state object. store.ts saves the result; nothing here touches storage.
 //
 //   { activeDeckId, decks: [{ id, name, format, cards: [entry], sideboard: [entry] }] }
-//   entry: { id, name, manaCost, manaValue, typeLine, legalities, image, uri, quantity }
+//   entry: { id, name, manaCost, manaValue, typeLine, legalities, deckLimit, image, uri, quantity }
 //
 // cards is the main deck. Decks saved before sideboards existed have no
 // sideboard property; boardOf treats it as empty. A board is named by its
@@ -13,8 +13,9 @@
 // such as "{1}{R} // {R}", manaValue its number, such as 2, and typeLine the
 // card's types, such as "Creature — Human Wizard // Instant", and legalities
 // its legality in each format Scryfall knows, such as { commander: "legal" }.
-// All four are missing when the API could not be reached; legalities is also
-// missing for cards saved before Deckfall kept it.
+// deckLimit is what the card's text says about its copies in a deck. All are
+// missing when the API could not be reached; legalities and deckLimit are
+// also missing for cards saved before Deckfall kept them.
 //
 // format is Scryfall's key for the format the deck is built for, such as
 // "commander", or missing for a deck without one.
@@ -33,6 +34,10 @@ export interface CardDetails {
   manaValue: number | null;
   typeLine: string | null;
   legalities: Partial<Record<string, Legality>>;
+  // How many copies the card's own text allows in a deck, such as 7 for Seven
+  // Dwarves, or "any" for Relentless Rats; null for cards whose text says
+  // nothing, which the format's limit covers.
+  deckLimit: number | "any" | null;
 }
 
 // Scryfall's word for whether a card may be played in a format.
@@ -84,7 +89,7 @@ export const count = (cards: Entry[]) => cards.reduce((sum, c) => sum + c.quanti
 
 // Whether a saved card lacks the details Scryfall's API provides.
 export const lacksDetails = (card: Card) =>
-  card.manaValue == null || card.typeLine == null || card.legalities == null;
+  card.manaValue == null || card.typeLine == null || card.legalities == null || card.deckLimit === undefined;
 
 // Adds an empty deck and makes it the active deck.
 export function createDeck(state: State, name: string): Deck {

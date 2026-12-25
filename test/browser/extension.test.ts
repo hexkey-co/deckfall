@@ -30,6 +30,7 @@ const DORAN: Entry = {
   typeLine: "Legendary Creature — Treefolk Shaman",
   uri: "https://scryfall.com/card/tsr/277",
   legalities: { commander: "legal", modern: "not_legal" },
+  deckLimit: null,
   quantity: 1,
 };
 const CHAPEL: Entry = {
@@ -39,6 +40,7 @@ const CHAPEL: Entry = {
   manaValue: 0,
   typeLine: "Land",
   legalities: { commander: "legal", modern: "legal" },
+  deckLimit: null,
   quantity: 1,
 };
 
@@ -50,6 +52,8 @@ function doranDeck(): State {
     decks: [{ id: "d1", name: "Doran", cards: [{ ...BOLT, quantity: 2 }, DORAN, CHAPEL], sideboard: [] }],
   };
 }
+
+const RATS_ID = "75f47b6e-9557-4853-b8d6-7602a91c59a7";
 
 const deckOf = (state: State, id = state.activeDeckId) => state.decks.find((d) => d.id === id)!;
 
@@ -70,11 +74,17 @@ for (const name of ["firefox", "chrome"] satisfies BrowserName[]) {
     });
 
     test("the background script fetches missing details and the banner reports it", async () => {
-      await reset(d(), doranDeck());
+      const state = doranDeck();
+      deckOf(state).sideboard!.push({ id: RATS_ID, name: "Relentless Rats", quantity: 1 });
+      await reset(d(), state);
       assert.match(await listText(d()), /UNKNOWN \| 2 \| 2× \| Lightning Bolt/);
       await sendMessage(d(), "retry");
-      await eventually(d(), async () => (await text(d(), "fetch-status")).startsWith("Updated details for 1 card."));
-      const bolt = deckOf((await stored(d())).deckfall).cards.find((c) => c.name === BOLT.name);
+      await eventually(d(), async () => (await text(d(), "fetch-status")).startsWith("Updated details for 2 cards."));
+      const saved = deckOf((await stored(d())).deckfall);
+      // Relentless Rats' text says a deck can have any number of it.
+      assert.equal(saved.sideboard?.[0]?.deckLimit, "any");
+      const bolt = saved.cards.find((c) => c.name === BOLT.name);
+      assert.equal(bolt?.deckLimit, null);
       assert.equal(bolt?.typeLine, "Instant");
       assert.equal(bolt?.manaValue, 1);
       assert.equal(bolt?.legalities?.commander, "legal");
@@ -170,6 +180,32 @@ for (const name of ["firefox", "chrome"] satisfies BrowserName[]) {
       assert.equal(await text(d(), "format-issues"), "1 card not legal in Vintage");
       await click(d(), await rowButton(d(), "Sol Ring", "×", "sideboard"));
       await eventually(d(), async () => (await illegalRows()).length === 0);
+    });
+
+    test("more copies than the format allows marks the card, except basic lands", async () => {
+      const state = doranDeck();
+      const deck = deckOf(state);
+      deck.format = "commander";
+      const fetched = { manaValue: 1, legalities: { commander: "legal" as const }, deckLimit: null };
+      deck.cards.push(
+        { id: "x-sol", name: "Sol Ring", typeLine: "Artifact", ...fetched, quantity: 1 },
+        { id: "x-forest", name: "Forest", typeLine: "Basic Land — Forest", ...fetched, quantity: 30 },
+      );
+      await reset(d(), state);
+      const illegalRows = () => d().findElements(By.css("#cards li.illegal"));
+      assert.equal((await illegalRows()).length, 0);
+
+      await click(d(), await rowButton(d(), "Sol Ring", "+"));
+      await eventually(d(), async () => (await illegalRows()).length === 1);
+      const [row] = await illegalRows();
+      assert.match(await row!.getText(), /2× \| Sol Ring|2×\nSol Ring/);
+      assert.equal(await row!.getAttribute("title"), "Commander allows one copy at most");
+      assert.equal(await text(d(), "format-issues"), "1 card not legal in Commander");
+
+      // Commander has no sideboard, so a copy moved there is not in the deck.
+      await click(d(), await rowButton(d(), "Sol Ring", "↓"));
+      await eventually(d(), async () => (await illegalRows()).length === 0);
+      assert.match(await listText(d()), /SIDEBOARD \| 1 \| 1× \| Sol Ring/);
     });
 
     test("resting on a card name shows its image", async () => {

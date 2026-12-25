@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Deck, Entry } from "../src/deck.ts";
 import { describeIllegality, illegalCards, illegality } from "../src/formats.ts";
+import { parseDeckLimit } from "../src/scryfall.ts";
 
 const solRing: Entry = {
   id: "sol",
@@ -59,8 +60,85 @@ test("a deck's illegal cards come from both boards, judged by the deck's format"
   assert.deepEqual(illegalCards({ ...deck, format: null }), []);
 });
 
-test("the reason names the format and, for restricted cards, the limit", () => {
-  assert.equal(describeIllegality("banned", "commander"), "Banned in Commander");
-  assert.equal(describeIllegality("not_legal", "paupercommander"), "Not legal in Pauper Commander");
-  assert.equal(describeIllegality("restricted", "vintage"), "Restricted in Vintage: one copy at most, counting the sideboard");
+// A fetched card legal in every format used here, with the given type line
+// and what its text says about copies.
+const fetched = (name: string, quantity: number, typeLine = "Creature", deckLimit: Entry["deckLimit"] = null): Entry => ({
+  id: name,
+  name,
+  typeLine,
+  deckLimit,
+  legalities: { modern: "legal", commander: "legal", vintage: "legal" },
+  quantity,
+});
+
+test("constructed formats allow four copies, counting the sideboard", () => {
+  const four = fetched("Lightning Bolt", 4);
+  assert.equal(illegality(deckIn("modern", [four]), four), null);
+  const main = fetched("Lightning Bolt", 3);
+  const side = fetched("Lightning Bolt", 2);
+  const deck = deckIn("modern", [main], [side]);
+  assert.equal(illegality(deck, main), "too_many");
+  assert.equal(illegality(deck, side), "too_many");
+});
+
+test("Commander allows one copy of each card", () => {
+  const one = fetched("Sol Ring", 1);
+  assert.equal(illegality(deckIn("commander", [one]), one), null);
+  const two = fetched("Sol Ring", 2);
+  assert.equal(illegality(deckIn("commander", [two]), two), "too_many");
+});
+
+test("Commander has no sideboard: its copies do not count, and only bans apply to it", () => {
+  const main = fetched("Sol Ring", 1);
+  const considered = fetched("Sol Ring", 1);
+  const deck = deckIn("commander", [main], [considered]);
+  assert.equal(illegality(deck, main), null);
+  assert.equal(illegality(deck, considered), null);
+  // Two copies on the sideboard alone are not in the deck either.
+  const twoConsidered = fetched("Arcane Signet", 2);
+  assert.equal(illegality(deckIn("commander", [], [twoConsidered]), twoConsidered), null);
+  // Too many in the deck marks the deck's row, not the one being considered.
+  const twoInDeck = fetched("Sol Ring", 2);
+  const overDeck = deckIn("commander", [twoInDeck], [considered]);
+  assert.equal(illegality(overDeck, twoInDeck), "too_many");
+  assert.equal(illegality(overDeck, considered), null);
+  // A banned card is still marked there, so it is not moved into the deck.
+  const crypt: Entry = { ...fetched("Mana Crypt", 1), legalities: { commander: "banned" } };
+  assert.equal(illegality(deckIn("commander", [], [crypt]), crypt), "banned");
+});
+
+test("basic lands and cards that say any number have no limit; others allow what their text says", () => {
+  const forests = fetched("Snow-Covered Forest", 30, "Basic Snow Land — Forest");
+  const rats = fetched("Relentless Rats", 20, "Creature — Rat", "any");
+  const dwarves = fetched("Seven Dwarves", 7, "Creature — Dwarf", 7);
+  const eightDwarves = fetched("Seven Dwarves", 8, "Creature — Dwarf", 7);
+  for (const card of [forests, rats, dwarves]) assert.equal(illegality(deckIn("commander", [card]), card), null, card.name);
+  assert.equal(illegality(deckIn("commander", [eightDwarves]), eightDwarves), "too_many");
+  // A nonbasic land, even one named like a basic type, keeps the limit.
+  const fields = fetched("Forest Fields", 5, "Land — Forest Plains");
+  assert.equal(illegality(deckIn("modern", [fields]), fields), "too_many");
+});
+
+test("copy limits wait for the card's details", () => {
+  // Saved before Deckfall kept deckLimit: it could be Relentless Rats.
+  const old = { ...fetched("Relentless Rats", 20), deckLimit: undefined };
+  assert.equal(illegality(deckIn("commander", [old]), old), null);
+});
+
+test("the reason names the format and the limit", () => {
+  const reason = (format: string, card: Entry, sideboard: Entry[] = []) => describeIllegality(deckIn(format, [card], sideboard), card);
+  assert.equal(reason("legacy", solRing), "Banned in Legacy");
+  assert.equal(reason("modern", solRing), "Not legal in Modern");
+  assert.equal(reason("vintage", { ...solRing, quantity: 2 }), "Restricted in Vintage: one copy at most, counting the sideboard");
+  assert.equal(reason("commander", fetched("Sol Ring", 2)), "Commander allows one copy at most");
+  assert.equal(reason("modern", fetched("Lightning Bolt", 5)), "Modern allows 4 copies at most, counting the sideboard");
+  assert.equal(reason("commander", fetched("Seven Dwarves", 8, "Creature", 7)), "Commander allows 7 copies at most");
+  assert.equal(reason("commander", solRing), null);
+});
+
+test("a card's text gives its own copy limit", () => {
+  assert.equal(parseDeckLimit("A deck can have any number of cards named Relentless Rats."), "any");
+  assert.equal(parseDeckLimit("A deck can have up to seven cards named Seven Dwarves.\nSeven Dwarves gets +1/+1"), 7);
+  assert.equal(parseDeckLimit("A deck can have up to nine cards named Nazgûl."), 9);
+  assert.equal(parseDeckLimit("Lightning Bolt deals 3 damage to any target."), null);
 });

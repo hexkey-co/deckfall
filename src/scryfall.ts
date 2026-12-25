@@ -14,9 +14,28 @@ interface ScryfallCard {
   mana_cost?: string;
   cmc?: number;
   type_line?: string;
+  oracle_text?: string;
   legalities?: Record<string, Legality>;
   image_uris?: { normal: string };
-  card_faces?: { mana_cost?: string; cmc?: number; type_line?: string; image_uris?: { normal: string } }[];
+  card_faces?: {
+    mana_cost?: string;
+    cmc?: number;
+    type_line?: string;
+    oracle_text?: string;
+    image_uris?: { normal: string };
+  }[];
+}
+
+const NUMBERS: Record<string, number> = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+
+// What a card's rules text says about its copies in a deck: "A deck can have
+// any number of cards named Relentless Rats." gives "any", and "A deck can
+// have up to seven cards named Seven Dwarves." gives 7. Null when the text
+// says neither.
+export function parseDeckLimit(oracleText: string): number | "any" | null {
+  if (/A deck can have any number of cards named/i.test(oracleText)) return "any";
+  const upTo = oracleText.match(/A deck can have up to (\w+) cards named/i)?.[1]?.toLowerCase();
+  return upTo ? (NUMBERS[upTo] ?? Number(upTo)) || null : null;
 }
 
 // The details Deckfall keeps from a Scryfall card object. Transform cards
@@ -27,6 +46,7 @@ function details(data: ScryfallCard): CardDetails {
     manaValue: data.cmc ?? data.card_faces?.[0]?.cmc ?? null,
     typeLine: data.type_line ?? data.card_faces?.[0]?.type_line ?? null,
     legalities: data.legalities ?? {},
+    deckLimit: parseDeckLimit(data.oracle_text ?? data.card_faces?.map((f) => f.oracle_text ?? "").join("\n") ?? ""),
   };
 }
 

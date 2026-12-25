@@ -12,7 +12,11 @@ A browser extension for building Magic decks while you search [Scryfall](https:/
   (`4 Lightning Bolt`, then the sideboard) and **Import** creates one from a pasted list in Arena, MTGO,
   Moxfield, or Archidekt format.
 - Each deck can name its format (Commander, Modern, Pauper, and the rest Scryfall tracks). Cards the format bans
-  or never allowed get a red row, with the reason on hover, and the count shows beside the format.
+  or never allowed get a red row, with the reason on hover, and the count shows beside the format. So do cards
+  over the format's copy limit: four in constructed formats, counting the sideboard, and one for restricted
+  cards; one in Commander and other singleton formats, which have no sideboard, so cards there are only being
+  considered and only bans apply to them. Basic lands have no limit, and cards like Relentless Rats or Seven
+  Dwarves allow what their text says.
 - Card details come from Scryfall's API. Cards added while it was unreachable get their details the next time
   the browser starts, or from **Retry**; **Refresh** fetches the active deck's details again.
 
