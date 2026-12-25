@@ -22,15 +22,26 @@ export async function load(): Promise<State> {
 
 // Applies a change, such as (s) => addCard(s, card), saves the state, and
 // returns what the change returned.
-// The read, change, and write run under a lock, so the popup, the sidebar, and
-// the Scryfall buttons cannot overwrite each other's changes.
+//
+// Each read, change, and write waits for the page's earlier ones, so two
+// quick clicks cannot overwrite each other's changes. Extension pages, such
+// as the popup and the sidebar, also share a lock. Scryfall's pages cannot
+// join it: locks belong to one origin, and Firefox does not let a content
+// script's work hold one.
+let queue: Promise<unknown> = Promise.resolve();
+const extensionPage = location.protocol.endsWith("-extension:");
+
 export function update<T>(change: (state: State) => T): Promise<T> {
-  return navigator.locks.request(KEY, async () => {
+  const apply = async () => {
     const state = await load();
     const result = change(state);
     await chrome.storage.local.set({ [KEY]: state });
     return result;
-  });
+  };
+  const run = () => (extensionPage ? navigator.locks.request(KEY, apply) : apply());
+  const result = queue.then(run, run);
+  queue = result.catch(() => {});
+  return result;
 }
 
 // Calls listener with the new state whenever any page saves it.

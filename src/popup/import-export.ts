@@ -5,7 +5,7 @@
 
 import { activeDeck, allCards, count, type Entry, extendDeck, importDeck, type State } from "../deck.ts";
 import { formatDeckList, parseDeckList } from "../decklist.ts";
-import { findCard } from "../scryfall.ts";
+import { findCards } from "../scryfall.ts";
 import * as store from "../store.ts";
 import { cardCount } from "./cards.ts";
 import { byId } from "./dom.ts";
@@ -86,8 +86,9 @@ importForm.addEventListener("submit", async (event) => {
   const boards = { cards: new Map<string, Entry>(), sideboard: new Map<string, Entry>() };
   const notFound: string[] = [];
   try {
+    const found = await findCards(entries.map((e) => e.name));
     for (const entry of entries) {
-      const card = await findCard(entry.name);
+      const card = found.get(entry.name);
       const merged = boards[entry.board];
       if (!card) notFound.push(entry.name);
       else {
@@ -95,8 +96,6 @@ importForm.addEventListener("submit", async (event) => {
         if (existing) existing.quantity += entry.quantity;
         else merged.set(card.name, { ...card, quantity: entry.quantity });
       }
-      // Scryfall asks for 50 to 100 ms between requests.
-      await new Promise((resolve) => setTimeout(resolve, 100));
     }
   } catch {
     showStatus(`Could not reach Scryfall. Nothing was ${target ? "added" : "imported"}.`, true);

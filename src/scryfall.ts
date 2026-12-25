@@ -4,10 +4,9 @@
 import type { Card, CardDetails, Legality } from "./deck.ts";
 
 const API = "https://api.scryfall.com";
-const BATCH_SIZE = 75; // the most cards /cards/collection takes per request
 
 // The parts of Scryfall's card object Deckfall reads.
-interface ScryfallCard {
+export interface ScryfallCard {
   id: string;
   name: string;
   scryfall_uri: string;
@@ -19,6 +18,7 @@ interface ScryfallCard {
   legalities?: Record<string, Legality>;
   image_uris?: { normal: string };
   card_faces?: {
+    name?: string;
     mana_cost?: string;
     cmc?: number;
     type_line?: string;
@@ -52,43 +52,89 @@ function details(data: ScryfallCard): CardDetails {
   };
 }
 
-// Card details as a Map from Scryfall id to details, missing the cards
-// Scryfall could not find or when it cannot be reached.
-export async function fetchDetails(scryfallIds: string[]): Promise<Map<string, CardDetails>> {
-  const found = new Map<string, CardDetails>();
-  for (let i = 0; i < scryfallIds.length; i += BATCH_SIZE) {
-    try {
-      const response = await fetch(`${API}/cards/collection`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ identifiers: scryfallIds.slice(i, i + BATCH_SIZE).map((id) => ({ id })) }),
-      });
-      if (!response.ok) continue;
-      for (const data of ((await response.json()) as { data: ScryfallCard[] }).data) found.set(data.id, details(data));
-    } catch {
-      // Leave this batch's cards without details.
-    }
+// Scryfall asks for 50 to 100 ms between requests.
+const pause = () => new Promise((resolve) => setTimeout(resolve, 100));
+
+const COLLECTION_SIZE = 75; // the most cards /cards/collection takes per request
+
+const chunks = <T>(items: T[], size: number) =>
+  Array.from({ length: Math.ceil(items.length / size) }, (_, i) => items.slice(i * size, (i + 1) * size));
+
+// Asks /cards/collection for cards by Scryfall id or by name, 75 at a time.
+// Throws when Scryfall cannot be reached or answers with an error.
+async function collection(identifiers: ({ id: string } | { name: string })[]): Promise<ScryfallCard[]> {
+  const cards: ScryfallCard[] = [];
+  for (const chunk of chunks(identifiers, COLLECTION_SIZE)) {
+    await pause();
+    const response = await fetch(`${API}/cards/collection`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ identifiers: chunk }),
+    });
+    if (!response.ok) throw new Error(`Scryfall answered ${response.status}`);
+    cards.push(...((await response.json()) as { data: ScryfallCard[] }).data);
   }
-  return found;
+  return cards;
 }
 
-// Looks a card up by name as deck lists write it: the full name or either
-// face of a two-faced card, in any case. Returns a deck entry without a
-// quantity, or null when Scryfall has no such card; throws when Scryfall
-// cannot be reached. The batch endpoint is not used here because it matches
-// names by face, so "Lightning Bolt" can return another card.
-export async function findCard(name: string): Promise<Card | null> {
-  const response = await fetch(`${API}/cards/named?exact=${encodeURIComponent(name)}`);
-  if (response.status === 404) return null;
-  if (!response.ok) throw new Error(`Scryfall answered ${response.status}`);
-  const data = (await response.json()) as ScryfallCard;
-  return {
-    id: data.id,
-    name: data.name,
-    image: (data.image_uris ?? data.card_faces?.[0]?.image_uris)?.normal ?? null,
-    uri: data.scryfall_uri.split("?")[0],
-    ...details(data),
-  };
+// Card details as a Map from Scryfall id to details, missing the cards
+// Scryfall could not find, or all of them when it cannot be reached.
+export async function fetchDetails(scryfallIds: string[]): Promise<Map<string, CardDetails>> {
+  try {
+    const cards = await collection(scryfallIds.map((id) => ({ id })));
+    return new Map(cards.map((data) => [data.id, details(data)]));
+  } catch {
+    return new Map();
+  }
+}
+
+// The names a card can be looked up by, in lower case: its full name and
+// each face's, so "Fire" and "Fire // Ice" both find Fire // Ice.
+export function namesOf(data: ScryfallCard): string[] {
+  return [data.name, ...(data.card_faces ?? []).map((f) => f.name ?? "")].filter(Boolean).map((n) => n.toLowerCase());
+}
+
+// Looks cards up by name as deck lists write them: the full name or either
+// face of a two-faced card, in any case. Returns a Map from each name to a
+// deck entry without a quantity, or to null when Scryfall has no such card.
+// Throws when Scryfall cannot be reached.
+//
+// /cards/collection looks up 75 names at a time but misses some full names of
+// two-faced cards, such as "Dusk // Dawn", so those are asked for again by
+// front face, and names it still misses one at a time.
+export async function findCards(names: string[]): Promise<Map<string, Card | null>> {
+  const byName = new Map<string, ScryfallCard>();
+  const add = (cards: ScryfallCard[]) => cards.forEach((c) => namesOf(c).forEach((n) => byName.set(n, c)));
+  const missing = () => [...new Set(names)].filter((n) => !byName.has(n.toLowerCase()));
+
+  add(await collection([...new Set(names)].map((name) => ({ name }))));
+  const frontFaces = missing().filter((n) => n.includes(" // "));
+  if (frontFaces.length) add(await collection(frontFaces.map((n) => ({ name: n.split(" // ")[0]! }))));
+  for (const name of missing()) {
+    await pause();
+    const response = await fetch(`${API}/cards/named?exact=${encodeURIComponent(name)}`);
+    if (response.status === 404) continue;
+    if (!response.ok) throw new Error(`Scryfall answered ${response.status}`);
+    const data = (await response.json()) as ScryfallCard;
+    byName.set(name.toLowerCase(), data);
+  }
+
+  return new Map(
+    names.map((name) => {
+      const data = byName.get(name.toLowerCase());
+      if (!data) return [name, null];
+      return [
+        name,
+        {
+          id: data.id,
+          name: data.name,
+          image: (data.image_uris ?? data.card_faces?.[0]?.image_uris)?.normal ?? null,
+          uri: data.scryfall_uri.split("?")[0],
+          ...details(data),
+        },
+      ];
+    }),
+  );
 }
 
 // The image of a card's front face. The image server names files by card id,
