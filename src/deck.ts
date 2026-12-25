@@ -169,16 +169,29 @@ export function setActiveDeck(state: State, deckId: string) {
 // Adds one copy to a board of the active deck, creating a deck if there is none.
 export function addCard(state: State, card: Card, board: Board = "cards") {
   const deck = activeDeck(state) ?? createDeck(state, DEFAULT_DECK_NAME);
+  addCopies(deck, board, card, 1);
+}
+
+// Adds copies of a card to a board, joining any entry of the same name.
+function addCopies(deck: Deck, board: Board, card: Card, quantity: number) {
   const entries = boardOf(deck, board);
   const entry = entries.find((c) => c.name === card.name);
   if (!entry) {
-    entries.push({ ...card, quantity: 1 });
+    entries.push({ ...card, quantity });
     return;
   }
-  entry.quantity += 1;
+  entry.quantity += quantity;
   // Fill in details the entry lacks, such as when it was added offline.
   const missing = Object.entries(card).filter(([key]) => entry[key as keyof Card] == null);
   Object.assign(entry, Object.fromEntries(missing));
+}
+
+// Adds a list's entries to a deck's boards, joining cards it already holds.
+export function extendDeck(state: State, deckId: string, cards: Entry[], sideboard: Entry[]) {
+  const deck = findDeck(state, deckId);
+  if (!deck) return;
+  for (const { quantity, ...card } of cards) addCopies(deck, "cards", card, quantity);
+  for (const { quantity, ...card } of sideboard) addCopies(deck, "sideboard", card, quantity);
 }
 
 // A card taken off a board, with the copies it had and where it was, so it

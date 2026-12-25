@@ -11,6 +11,7 @@ import {
   RESTORE_FOR,
   restoreDeck,
   emptyState,
+  extendDeck,
   moveCard,
   removeCard,
   restoreCard,
@@ -188,4 +189,19 @@ test("a deck deleted from the end comes back at the end, even if decks were dele
   state.recentlyDeleted = deleted;
   assert.ok(restoreDeck(state, 1));
   assert.deepEqual(state.decks.map((d) => d.name), ["First", "Third"]);
+});
+
+test("extending a deck adds a list's copies to each board, joining cards it already holds", () => {
+  const state = withDeck({ cards: [{ ...bolt, quantity: 2 }], sideboard: [{ ...negate, quantity: 1 }] });
+  state.decks.push({ id: "d2", name: "Other", cards: [], sideboard: [] });
+  extendDeck(
+    state,
+    "d1",
+    [{ ...bolt, id: "bolt-2xm", typeLine: "Instant", quantity: 2 }, { ...duress, quantity: 1 }],
+    [{ ...negate, quantity: 2 }, { ...bolt, quantity: 1 }],
+  );
+  assert.deepEqual(state.decks[0]!.cards, [{ ...bolt, typeLine: "Instant", quantity: 4 }, { ...duress, quantity: 1 }]);
+  assert.deepEqual(state.decks[0]!.sideboard, [{ ...negate, quantity: 3 }, { ...bolt, quantity: 1 }]);
+  assert.deepEqual(state.decks[1]!.cards, []); // only the named deck changes
+  assert.equal(state.activeDeckId, "d1");
 });

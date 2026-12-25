@@ -400,6 +400,39 @@ for (const name of ["firefox", "chrome"] satisfies BrowserName[]) {
       );
     });
 
+    test("Extend adds a pasted list's cards to the active deck", async () => {
+      await reset(d(), doranDeck());
+      await d().findElement(By.id("extend-deck")).click();
+      assert.equal(await d().findElement(By.id("import-name")).isDisplayed(), false);
+      assert.equal(await d().findElement(By.css("#import-form button[type=submit]")).getText(), 'Add to "Doran"');
+      await d()
+        .findElement(By.id("import-text"))
+        .sendKeys("2 Lightning Bolt\n1 Llanowar Elves\n\nSideboard\n1 Negate\n1 Notacardatallzz");
+      await d().findElement(By.css("#import-form button[type=submit]")).click();
+      await eventually(d(), async () => (await text(d(), "import-status")).startsWith("Added"));
+      assert.match(
+        await text(d(), "import-status"),
+        /^Added 3 cards and 1 in the sideboard to "Doran"\. Could not find: Notacardatallzz\./,
+      );
+      const state = (await stored(d())).deckfall;
+      assert.equal(state.decks.length, 1);
+      const deck = deckOf(state);
+      assert.deepEqual(
+        deck.cards.map((c) => [c.name, c.quantity]),
+        [
+          [BOLT.name, 4],
+          [DORAN.name, 1],
+          [CHAPEL.name, 1],
+          ["Llanowar Elves", 1],
+        ],
+      );
+      assert.deepEqual(
+        deck.sideboard?.map((c) => [c.name, c.quantity]),
+        [["Negate", 1]],
+      );
+      assert.equal(await d().findElement(By.id("import-form")).isDisplayed(), false);
+    });
+
     test("Scryfall's + and + SB buttons add the card, with details, to the active deck", async () => {
       await reset(d(), doranDeck());
       await d().get("https://scryfall.com/search?q=%21%22Doran%2C+Besieged+by+Time%22&unique=cards");

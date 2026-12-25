@@ -1,8 +1,9 @@
-// Export copies the active deck to the clipboard as a deck list; import
-// creates a deck from a pasted list, looking each card up on Scryfall. Both
-// report in the status line under the import form.
+// Export copies the active deck to the clipboard as a deck list. Import
+// creates a deck from a pasted list and Extend adds a pasted list's cards to
+// the active deck; both look each card up on Scryfall and share one form.
+// All three report in the status line under the form.
 
-import { activeDeck, allCards, count, type Entry, importDeck, type State } from "../deck.ts";
+import { activeDeck, allCards, count, type Entry, extendDeck, importDeck, type State } from "../deck.ts";
 import { formatDeckList, parseDeckList } from "../decklist.ts";
 import { findCard } from "../scryfall.ts";
 import * as store from "../store.ts";
@@ -10,14 +11,36 @@ import { cardCount } from "./cards.ts";
 import { byId } from "./dom.ts";
 
 const exportButton = byId<HTMLButtonElement>("export-deck");
+const extendButton = byId<HTMLButtonElement>("extend-deck");
 const importForm = byId<HTMLFormElement>("import-form");
 const importText = byId<HTMLTextAreaElement>("import-text");
 const importName = byId<HTMLInputElement>("import-name");
 const importStatus = byId("import-status");
+const submitButton = importForm.querySelector<HTMLButtonElement>("button[type=submit]")!;
+
+// The deck Extend adds to, or null while the form imports a new deck.
+let extending: { id: string; name: string } | null = null;
 
 export function renderImportExport(state: State) {
   const deck = activeDeck(state);
   exportButton.disabled = !deck || allCards(deck).length === 0;
+  extendButton.disabled = !deck;
+  // Switching or deleting the deck being extended closes the form.
+  if (extending && extending.id !== deck?.id) closeForm();
+}
+
+function openForm(deck: { id: string; name: string } | null) {
+  extending = deck;
+  importName.hidden = deck !== null;
+  submitButton.textContent = deck ? `Add to "${deck.name}"` : "Import";
+  importForm.hidden = false;
+  importText.focus();
+}
+
+function closeForm() {
+  extending = null;
+  importForm.hidden = true;
+  importForm.reset();
 }
 
 function showStatus(message: string, failed = false) {
@@ -43,15 +66,9 @@ exportButton.addEventListener("click", async () => {
   }
 });
 
-byId("import-deck").addEventListener("click", () => {
-  importForm.hidden = false;
-  importText.focus();
-});
-
-byId("import-cancel").addEventListener("click", () => {
-  importForm.hidden = true;
-  importForm.reset();
-});
+byId("import-deck").addEventListener("click", () => openForm(null));
+extendButton.addEventListener("click", async () => openForm(activeDeck(await store.load())));
+byId("import-cancel").addEventListener("click", closeForm);
 
 importForm.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -61,8 +78,8 @@ importForm.addEventListener("submit", async (event) => {
     return;
   }
 
-  const submit = importForm.querySelector<HTMLButtonElement>("button[type=submit]")!;
-  submit.disabled = true;
+  const target = extending;
+  submitButton.disabled = true;
   showStatus(`Looking up ${cardCount(entries.length)} on Scryfall…`);
   // Entries merge by Scryfall's name within each board, so "Delver of
   // Secrets" and its full two-faced name become one entry.
@@ -82,10 +99,10 @@ importForm.addEventListener("submit", async (event) => {
       await new Promise((resolve) => setTimeout(resolve, 100));
     }
   } catch {
-    showStatus("Could not reach Scryfall. Nothing was imported.", true);
+    showStatus(`Could not reach Scryfall. Nothing was ${target ? "added" : "imported"}.`, true);
     return;
   } finally {
-    submit.disabled = false;
+    submitButton.disabled = false;
   }
 
   const cards = [...boards.cards.values()];
@@ -94,13 +111,15 @@ importForm.addEventListener("submit", async (event) => {
     showStatus(`None of these cards are on Scryfall: ${notFound.join(", ")}.`, true);
     return;
   }
-  const name = importName.value.trim() || "Imported deck";
-  await store.update((s) => importDeck(s, name, cards, sideboard));
-  importForm.hidden = true;
-  importForm.reset();
-  showStatus(
-    `Imported ${describeCounts(count(cards), count(sideboard))} into "${name}".` +
-      (notFound.length ? ` Could not find: ${notFound.join(", ")}.` : ""),
-    notFound.length > 0,
-  );
+  const counts = describeCounts(count(cards), count(sideboard));
+  const missing = notFound.length ? ` Could not find: ${notFound.join(", ")}.` : "";
+  if (target) {
+    await store.update((s) => extendDeck(s, target.id, cards, sideboard));
+    showStatus(`Added ${counts} to "${target.name}".${missing}`, notFound.length > 0);
+  } else {
+    const name = importName.value.trim() || "Imported deck";
+    await store.update((s) => importDeck(s, name, cards, sideboard));
+    showStatus(`Imported ${counts} into "${name}".${missing}`, notFound.length > 0);
+  }
+  closeForm();
 });
