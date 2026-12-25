@@ -8,6 +8,9 @@ A browser extension for building Magic decks while you search [Scryfall](https:/
   lands, instants, and so on) with mana costs, sorted by name or mana cost in either direction. Each row adds or
   removes a copy, moves one between the main deck and the sideboard, or removes the card. Resting on a card's
   name shows its image, and a filter box narrows the list by name or type.
+- Removing a card, with × or by lowering its last copy, shows an **Undo** bar for six seconds (paused while the
+  pointer rests on it). Ctrl+Z, Cmd+Z, or U undo too, also after the bar closes: each press puts back the active
+  deck's latest removal. The keys are left alone while a text field has focus.
 - Decks are created, renamed, deleted, and switched from the header. **Export** copies a deck as a list
   (`4 Lightning Bolt`, then the sideboard) and **Import** creates one from a pasted list in Arena, MTGO,
   Moxfield, or Archidekt format.
@@ -75,7 +78,7 @@ The modules under `src`:
 | `formats.ts` | The formats a deck can name, and which cards each one does not allow |
 | `content.ts` | The buttons on Scryfall's pages |
 | `background.ts` | The background fetch of card details |
-| `popup/` | The deck view: `main.ts` wires up `decks.ts` (header), `list.ts` (rows, sort, filter), `cards.ts` (categories, order, filter matching), `preview.ts`, `import-export.ts`, and `fetch-status.ts` |
+| `popup/` | The deck view: `main.ts` wires up `decks.ts` (header), `list.ts` (rows, sort, filter), `cards.ts` (categories, order, filter matching), `preview.ts`, `undo.ts`, `import-export.ts`, and `fetch-status.ts` |
 
 `src/manifest.json` targets Firefox. The build (`build.mjs`) bundles each entry script with esbuild and derives
 Chrome's manifest from Firefox's, swapping the background scripts and sidebar for a service worker and Chrome's

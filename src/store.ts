@@ -20,15 +20,16 @@ export async function load(): Promise<State> {
   return (stored[KEY] as State | undefined) ?? emptyState();
 }
 
-// Applies a change, such as (s) => addCard(s, card), and saves the result.
+// Applies a change, such as (s) => addCard(s, card), saves the state, and
+// returns what the change returned.
 // The read, change, and write run under a lock, so the popup, the sidebar, and
 // the Scryfall buttons cannot overwrite each other's changes.
-export function update(change: (state: State) => void): Promise<State> {
+export function update<T>(change: (state: State) => T): Promise<T> {
   return navigator.locks.request(KEY, async () => {
     const state = await load();
-    change(state);
+    const result = change(state);
     await chrome.storage.local.set({ [KEY]: state });
-    return state;
+    return result;
   });
 }
 

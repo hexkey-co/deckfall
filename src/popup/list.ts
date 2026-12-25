@@ -10,6 +10,7 @@ import {
   type Deck,
   type Entry,
   moveCard,
+  type Removal,
   removeCard,
   type State,
 } from "../deck.ts";
@@ -19,6 +20,7 @@ import * as store from "../store.ts";
 import { cardCount, CATEGORIES, category, compareBy, matchesFilter, type SortField } from "./cards.ts";
 import { byId } from "./dom.ts";
 import { attachPreview, hidePreview } from "./preview.ts";
+import { offerUndo } from "./undo.ts";
 
 const toolbar = byId("toolbar");
 const summary = byId("summary");
@@ -174,6 +176,11 @@ function cardRow(deck: Deck, card: Entry, board: Board) {
   }
 
   const change = (apply: (state: State) => void) => () => store.update(apply);
+  // Removing a card offers to undo it.
+  const remove = (apply: (state: State) => Removal | null) => async () => {
+    const removal = await store.update(apply);
+    if (removal) offerUndo(removal);
+  };
   item.append(
     quantity,
     name,
@@ -183,11 +190,11 @@ function cardRow(deck: Deck, card: Entry, board: Board) {
       ? rowButton("↑", "Move one copy to the main deck", change((s) => moveCard(s, deck.id, card.name, "sideboard", "cards")))
       : rowButton("↓", "Move one copy to the sideboard", change((s) => moveCard(s, deck.id, card.name, "cards", "sideboard"))),
     rowButton("+", "Add one copy", change((s) => changeQuantity(s, deck.id, card.name, 1, board))),
-    rowButton("−", "Remove one copy", change((s) => changeQuantity(s, deck.id, card.name, -1, board))),
+    rowButton("−", "Remove one copy", remove((s) => changeQuantity(s, deck.id, card.name, -1, board))),
     rowButton(
       "×",
       `Remove from ${board === "sideboard" ? "sideboard" : "deck"}`,
-      change((s) => removeCard(s, deck.id, card.name, board)),
+      remove((s) => removeCard(s, deck.id, card.name, board)),
       "danger",
     ),
   );

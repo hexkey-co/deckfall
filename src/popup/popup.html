@@ -92,6 +92,13 @@
     <p id="empty" hidden>Click + on a card in Scryfall to add it to this deck.</p>
     <p id="no-matches" hidden>No cards match.</p>
 
+    <div id="undo" role="status" hidden>
+      <span></span>
+      <button id="undo-button" type="button" title="Undo (Ctrl+Z or U)">Undo</button>
+      <button id="undo-dismiss" type="button" title="Dismiss">×</button>
+      <div id="undo-countdown"></div>
+    </div>
+
     <img id="preview" alt="" hidden />
 
     <script src="popup.js"></script>

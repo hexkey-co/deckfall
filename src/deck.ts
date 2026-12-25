@@ -145,15 +145,39 @@ export function addCard(state: State, card: Card, board: Board = "cards") {
   Object.assign(entry, Object.fromEntries(missing));
 }
 
-// Changes a card's quantity on a board; the card leaves that board at zero.
-export function changeQuantity(state: State, deckId: string, cardName: string, delta: number, board: Board = "cards") {
-  const deck = findDeck(state, deckId);
-  if (!deck) return;
+// A card taken off a board, with the copies it had and where it was, so it
+// can be put back.
+export interface Removal {
+  deckId: string;
+  board: Board;
+  entry: Entry;
+  index: number;
+}
+
+// Takes an entry off its board and says what was removed.
+function takeOff(deck: Deck, board: Board, entry: Entry, quantity: number): Removal {
   const entries = boardOf(deck, board);
-  const entry = entries.find((c) => c.name === cardName);
-  if (!entry) return;
+  const index = entries.indexOf(entry);
+  deck[board] = entries.filter((c) => c !== entry);
+  return { deckId: deck.id, board, entry: { ...entry, quantity }, index };
+}
+
+// Changes a card's quantity on a board; the card leaves that board at zero,
+// which returns the removal.
+export function changeQuantity(
+  state: State,
+  deckId: string,
+  cardName: string,
+  delta: number,
+  board: Board = "cards",
+): Removal | null {
+  const deck = findDeck(state, deckId);
+  if (!deck) return null;
+  const entry = boardOf(deck, board).find((c) => c.name === cardName);
+  if (!entry) return null;
+  const before = entry.quantity;
   entry.quantity += delta;
-  if (entry.quantity <= 0) deck[board] = entries.filter((c) => c !== entry);
+  return entry.quantity <= 0 ? takeOff(deck, board, entry, before) : null;
 }
 
 // Moves one copy of a card between boards, merging into any entry already on
@@ -172,9 +196,21 @@ export function moveCard(state: State, deckId: string, cardName: string, from: B
   if (entry.quantity <= 0) deck[from] = source.filter((c) => c !== entry);
 }
 
-export function removeCard(state: State, deckId: string, cardName: string, board: Board = "cards") {
+export function removeCard(state: State, deckId: string, cardName: string, board: Board = "cards"): Removal | null {
   const deck = findDeck(state, deckId);
-  if (deck) deck[board] = boardOf(deck, board).filter((c) => c.name !== cardName);
+  const entry = deck && boardOf(deck, board).find((c) => c.name === cardName);
+  return deck && entry ? takeOff(deck, board, entry, entry.quantity) : null;
+}
+
+// Puts a removed card back where it was. Copies added to that board since
+// join it; nothing happens when its deck has been deleted.
+export function restoreCard(state: State, removal: Removal) {
+  const deck = findDeck(state, removal.deckId);
+  if (!deck) return;
+  const entries = boardOf(deck, removal.board);
+  const existing = entries.find((c) => c.name === removal.entry.name);
+  if (existing) existing.quantity += removal.entry.quantity;
+  else entries.splice(removal.index, 0, { ...removal.entry });
 }
 
 // Applies a Map from Scryfall id to details, as scryfall.fetchDetails returns,

@@ -31,6 +31,73 @@ body:not(.panel) {
   min-height: 360px;
 }
 
+/* The undo bar floats at the bottom of the popup or panel while its
+   countdown runs; resting the pointer on it pauses the countdown. */
+#undo {
+  position: fixed;
+  z-index: 5;
+  right: 12px;
+  bottom: 12px;
+  left: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+  padding: 8px 8px 10px 12px;
+  border-radius: 8px;
+  background: #2a2438;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+  color: #fff;
+}
+
+/* Room to scroll the last rows out from under the bar. */
+body:has(#undo:not([hidden])) {
+  padding-bottom: 64px;
+}
+
+#undo span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#undo button {
+  border-color: transparent;
+  background: transparent;
+  color: #cbbcff;
+}
+
+#undo button:hover {
+  border-color: transparent;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+#undo-button {
+  font-weight: 700;
+}
+
+#undo-countdown {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 3px;
+  background: #9d85f2;
+  transform-origin: left;
+  animation: undo-countdown 6s linear forwards;
+}
+
+#undo:hover #undo-countdown {
+  animation-play-state: paused;
+}
+
+@keyframes undo-countdown {
+  to {
+    transform: scaleX(0);
+  }
+}
+
 #preview {
   position: fixed;
   z-index: 10;

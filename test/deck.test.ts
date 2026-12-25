@@ -10,6 +10,7 @@ import {
   emptyState,
   moveCard,
   removeCard,
+  restoreCard,
   setDetails,
   type State,
 } from "../src/deck.ts";
@@ -100,4 +101,39 @@ test("details apply by Scryfall id to every deck and board holding that printing
   setDetails(state, new Map([[bolt.id, { manaCost: "{R}", manaValue: 1, typeLine: "Instant", legalities: {}, deckLimit: null, gameChanger: false }]]));
   const typeLines = state.decks.flatMap((d) => [...d.cards, ...(d.sideboard ?? [])]).map((c) => c.typeLine);
   assert.deepEqual(typeLines, ["Instant", "Instant", "Instant", undefined]);
+});
+
+const negate = { id: "negate", name: "Negate" };
+const duress = { id: "duress", name: "Duress" };
+
+test("undoing a removal puts the card back in its place with all its copies", () => {
+  const state = withDeck({ cards: [{ ...negate, quantity: 1 }, { ...bolt, quantity: 3 }, { ...duress, quantity: 2 }] });
+  const removal = removeCard(state, "d1", "Lightning Bolt");
+  assert.deepEqual(state.decks[0]!.cards.map((c) => c.name), ["Negate", "Duress"]);
+  restoreCard(state, removal!);
+  assert.deepEqual(state.decks[0]!.cards, [{ ...negate, quantity: 1 }, { ...bolt, quantity: 3 }, { ...duress, quantity: 2 }]);
+});
+
+test("lowering the last copy is a removal that undo reverses; other changes are not", () => {
+  const state = withDeck({ cards: [{ ...bolt, quantity: 2 }], sideboard: [{ ...negate, quantity: 1 }] });
+  assert.equal(changeQuantity(state, "d1", "Lightning Bolt", -1), null);
+  assert.equal(changeQuantity(state, "d1", "Lightning Bolt", 1), null);
+  const removal = changeQuantity(state, "d1", "Negate", -1, "sideboard");
+  assert.deepEqual(removal, { deckId: "d1", board: "sideboard", entry: { ...negate, quantity: 1 }, index: 0 });
+  assert.deepEqual(state.decks[0]!.sideboard, []);
+  restoreCard(state, removal!);
+  assert.deepEqual(state.decks[0]!.sideboard, [{ ...negate, quantity: 1 }]);
+  assert.equal(removeCard(state, "d1", "Not in the deck"), null);
+});
+
+test("undo adds back to copies added since, and does nothing once the deck is gone", () => {
+  const state = withDeck({ cards: [{ ...bolt, quantity: 3 }] });
+  const removal = removeCard(state, "d1", "Lightning Bolt")!;
+  addCard(state, bolt);
+  restoreCard(state, removal);
+  assert.deepEqual(state.decks[0]!.cards, [{ ...bolt, quantity: 4 }]);
+
+  deleteDeck(state, "d1");
+  restoreCard(state, removal);
+  assert.deepEqual(state.decks, []);
 });

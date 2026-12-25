@@ -114,6 +114,71 @@ for (const name of ["firefox", "chrome"] satisfies BrowserName[]) {
       assert.deepEqual(deck.sideboard, []);
     });
 
+    test("removals offer an undo bar, and Ctrl+Z or U undo them even after it closes", async () => {
+      await reset(d(), doranDeck());
+      const bar = d().findElement(By.id("undo"));
+      const names = async () => deckOf((await stored(d())).deckfall).cards.map((c) => `${c.quantity} ${c.name}`);
+      const original = await names();
+
+      await click(d(), await rowButton(d(), CHAPEL.name, "×"));
+      assert.equal(await text(d(), "undo"), "Removed 1× Isolated Chapel\nUndo\n×");
+      await click(d(), d().findElement(By.id("undo-button")));
+      assert.deepEqual(await names(), original);
+      assert.equal(await bar.isDisplayed(), false);
+
+      // The last copy going with − is a removal too; U undoes it.
+      await click(d(), await rowButton(d(), DORAN.name, "−"));
+      assert.match(await text(d(), "undo"), /^Removed 1× Doran, the Siege Tower/);
+      // Typing in the filter types, rather than undoing.
+      const filter = d().findElement(By.id("filter"));
+      await filter.sendKeys("u");
+      assert.equal(await filter.getAttribute("value"), "u");
+      await filter.sendKeys(Key.BACK_SPACE);
+      await d().executeScript("document.activeElement.blur();");
+      await d().actions().sendKeys("u").perform();
+      await d().sleep(400);
+      assert.deepEqual(await names(), original);
+
+      await click(d(), await rowButton(d(), BOLT.name, "×"));
+      await d().actions().keyDown(Key.CONTROL).sendKeys("z").keyUp(Key.CONTROL).perform();
+      await d().sleep(400);
+      assert.deepEqual(await names(), original);
+
+      // Left alone, the bar closes after its countdown, and the keys still undo,
+      // walking back through earlier removals.
+      await click(d(), await rowButton(d(), BOLT.name, "×"));
+      await click(d(), await rowButton(d(), CHAPEL.name, "×"));
+      await d().actions().move({ x: 1, y: 1 }).perform();
+      await eventually(d(), async () => !(await bar.isDisplayed()), 10_000);
+      await d().actions().sendKeys("u").perform();
+      await d().sleep(400);
+      assert.deepEqual(await names(), ["1 Doran, the Siege Tower", "1 Isolated Chapel"]);
+      await d().actions().sendKeys("u").perform();
+      await d().sleep(400);
+      assert.deepEqual(await names(), original);
+      assert.equal(await bar.isDisplayed(), false);
+
+      // A removal from another deck waits until that deck is active again.
+      await click(d(), await rowButton(d(), DORAN.name, "×"));
+      await d().findElement(By.id("new-deck")).click();
+      await d().findElement(By.id("new-deck-name")).sendKeys("Other", Key.ENTER);
+      await d().sleep(400);
+      await d().actions().sendKeys("u").perform();
+      await d().sleep(400);
+      let state = (await stored(d())).deckfall;
+      assert.deepEqual(deckOf(state).cards, []);
+      assert.ok(!deckOf(state, "d1").cards.some((c) => c.name === DORAN.name));
+      // Picking the deck can leave its dropdown focused, which takes U to pick
+      // an option, but Ctrl+Z still undoes.
+      await d().findElement(By.css("#deck-select option[value=d1]")).click();
+      await d().sleep(400);
+      await d().executeScript("document.getElementById('deck-select').focus();");
+      await d().actions().keyDown(Key.CONTROL).sendKeys("z").keyUp(Key.CONTROL).perform();
+      await d().sleep(400);
+      state = (await stored(d())).deckfall;
+      assert.ok(deckOf(state, "d1").cards.some((c) => c.name === DORAN.name));
+    });
+
     test("sorting by mana cost, descending, keeps the order within each category", async () => {
       const state = doranDeck();
       deckOf(state).cards.push({ ...DORAN, id: "x-2", name: "Doran, Besieged by Time", manaCost: "{1}{W}{B}{G}", manaValue: 4 });
