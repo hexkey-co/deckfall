@@ -97,7 +97,7 @@ test("deleting the active deck activates the first remaining deck; deleting anot
 test("details apply by Scryfall id to every deck and board holding that printing", () => {
   const state = withDeck({ cards: [{ ...bolt, quantity: 1 }], sideboard: [{ ...bolt, quantity: 1 }] });
   state.decks.push({ id: "d2", name: "Other", cards: [{ ...bolt, quantity: 2 }, { id: "x", name: "Negate", quantity: 1 }] });
-  setDetails(state, new Map([[bolt.id, { manaCost: "{R}", manaValue: 1, typeLine: "Instant" }]]));
+  setDetails(state, new Map([[bolt.id, { manaCost: "{R}", manaValue: 1, typeLine: "Instant", legalities: {} }]]));
   const typeLines = state.decks.flatMap((d) => [...d.cards, ...(d.sideboard ?? [])]).map((c) => c.typeLine);
   assert.deepEqual(typeLines, ["Instant", "Instant", "Instant", undefined]);
 });

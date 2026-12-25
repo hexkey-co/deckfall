@@ -116,6 +116,25 @@ body:not(.panel) {
   gap: 6px;
 }
 
+#format-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  color: #666;
+}
+
+#format-row label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+#format-issues {
+  color: var(--danger);
+  font-weight: 500;
+}
+
 #deck-actions {
   display: flex;
   gap: 6px;
@@ -286,6 +305,12 @@ body.panel #cards {
   gap: 6px;
   padding: 4px 0;
   border-bottom: 1px solid #eee;
+}
+
+/* A card the deck's format does not allow. */
+#cards li.illegal {
+  background: #f8d7d3;
+  box-shadow: inset 3px 0 var(--danger);
 }
 
 #cards li.category {

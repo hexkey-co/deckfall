@@ -1,7 +1,7 @@
 // Scryfall's API and image servers: card details, lookups by name, and the
 // URLs of card images and mana symbols.
 
-import type { Card, CardDetails } from "./deck.ts";
+import type { Card, CardDetails, Legality } from "./deck.ts";
 
 const API = "https://api.scryfall.com";
 const BATCH_SIZE = 75; // the most cards /cards/collection takes per request
@@ -14,6 +14,7 @@ interface ScryfallCard {
   mana_cost?: string;
   cmc?: number;
   type_line?: string;
+  legalities?: Record<string, Legality>;
   image_uris?: { normal: string };
   card_faces?: { mana_cost?: string; cmc?: number; type_line?: string; image_uris?: { normal: string } }[];
 }
@@ -25,6 +26,7 @@ function details(data: ScryfallCard): CardDetails {
     manaCost: data.mana_cost ?? data.card_faces?.[0]?.mana_cost ?? "",
     manaValue: data.cmc ?? data.card_faces?.[0]?.cmc ?? null,
     typeLine: data.type_line ?? data.card_faces?.[0]?.type_line ?? null,
+    legalities: data.legalities ?? {},
   };
 }
 

@@ -1,8 +1,8 @@
 // The deck state and every change Deckfall makes to it, as plain functions on
 // the state object. store.ts saves the result; nothing here touches storage.
 //
-//   { activeDeckId, decks: [{ id, name, cards: [entry], sideboard: [entry] }] }
-//   entry: { id, name, manaCost, manaValue, typeLine, image, uri, quantity }
+//   { activeDeckId, decks: [{ id, name, format, cards: [entry], sideboard: [entry] }] }
+//   entry: { id, name, manaCost, manaValue, typeLine, legalities, image, uri, quantity }
 //
 // cards is the main deck. Decks saved before sideboards existed have no
 // sideboard property; boardOf treats it as empty. A board is named by its
@@ -11,8 +11,13 @@
 // A deck holds one entry per card name, whatever the printing; id, image, and
 // uri come from the first printing added. manaCost is Scryfall's notation,
 // such as "{1}{R} // {R}", manaValue its number, such as 2, and typeLine the
-// card's types, such as "Creature — Human Wizard // Instant". All three are
-// missing when the API could not be reached.
+// card's types, such as "Creature — Human Wizard // Instant", and legalities
+// its legality in each format Scryfall knows, such as { commander: "legal" }.
+// All four are missing when the API could not be reached; legalities is also
+// missing for cards saved before Deckfall kept it.
+//
+// format is Scryfall's key for the format the deck is built for, such as
+// "commander", or missing for a deck without one.
 
 // A card as Scryfall describes it. The details are missing for cards added
 // while Scryfall's API could not be reached.
@@ -27,7 +32,11 @@ export interface CardDetails {
   manaCost: string;
   manaValue: number | null;
   typeLine: string | null;
+  legalities: Partial<Record<string, Legality>>;
 }
+
+// Scryfall's word for whether a card may be played in a format.
+export type Legality = "legal" | "not_legal" | "restricted" | "banned";
 
 // A card in a deck, with the number of copies.
 export interface Entry extends Card {
@@ -37,6 +46,7 @@ export interface Entry extends Card {
 export interface Deck {
   id: string;
   name: string;
+  format?: string | null;
   cards: Entry[];
   sideboard?: Entry[];
 }
@@ -73,7 +83,8 @@ export function allCards(deck: Deck): Entry[] {
 export const count = (cards: Entry[]) => cards.reduce((sum, c) => sum + c.quantity, 0);
 
 // Whether a saved card lacks the details Scryfall's API provides.
-export const lacksDetails = (card: Card) => card.manaValue == null || card.typeLine == null;
+export const lacksDetails = (card: Card) =>
+  card.manaValue == null || card.typeLine == null || card.legalities == null;
 
 // Adds an empty deck and makes it the active deck.
 export function createDeck(state: State, name: string): Deck {
@@ -96,6 +107,12 @@ export function deleteDeck(state: State, deckId: string) {
 export function renameDeck(state: State, deckId: string, name: string) {
   const deck = findDeck(state, deckId);
   if (deck) deck.name = name;
+}
+
+// Sets the format a deck is built for; null clears it.
+export function setFormat(state: State, deckId: string, format: string | null) {
+  const deck = findDeck(state, deckId);
+  if (deck) deck.format = format;
 }
 
 export function setActiveDeck(state: State, deckId: string) {

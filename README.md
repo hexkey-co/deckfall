@@ -11,6 +11,8 @@ A browser extension for building Magic decks while you search [Scryfall](https:/
 - Decks are created, renamed, deleted, and switched from the header. **Export** copies a deck as a list
   (`4 Lightning Bolt`, then the sideboard) and **Import** creates one from a pasted list in Arena, MTGO,
   Moxfield, or Archidekt format.
+- Each deck can name its format (Commander, Modern, Pauper, and the rest Scryfall tracks). Cards the format bans
+  or never allowed get a red row, with the reason on hover, and the count shows beside the format.
 - Card details come from Scryfall's API. Cards added while it was unreachable get their details the next time
   the browser starts, or from **Retry**; **Refresh** fetches the active deck's details again.
 
@@ -64,6 +66,7 @@ The modules under `src`:
 | `store.ts` | Loading, saving, and watching the state and the fetch status |
 | `scryfall.ts` | Scryfall's API and the URLs of card images and mana symbols |
 | `decklist.ts` | Reading and writing deck lists as text |
+| `formats.ts` | The formats a deck can name, and which cards each one does not allow |
 | `content.ts` | The buttons on Scryfall's pages |
 | `background.ts` | The background fetch of card details |
 | `popup/` | The deck view: `main.ts` wires up `decks.ts` (header), `list.ts` (rows, sort, filter), `cards.ts` (categories, order, filter matching), `preview.ts`, `import-export.ts`, and `fetch-status.ts` |
@@ -74,7 +77,7 @@ side panel, since each browser warns about the other's keys.
 
 ## Checks
 
-- `npm test` runs the unit tests for deck changes, deck lists, categories, sorting, and the filter, with Node's
+- `npm test` runs the unit tests for deck changes, deck lists, format legality, categories, sorting, and the filter, with Node's
   test runner on the TypeScript source. They take well under a second.
 - `npm run lint` checks the types (`npm run typecheck`), builds, and checks the Firefox build against Firefox's
   rules.

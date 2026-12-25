@@ -1,7 +1,8 @@
 // The header's deck controls: switching, creating, renaming, and deleting
-// decks.
+// decks, and the format the active deck is built for.
 
-import { activeDeck, createDeck, deleteDeck, renameDeck, setActiveDeck, type State } from "../deck.ts";
+import { activeDeck, createDeck, deleteDeck, renameDeck, setActiveDeck, setFormat, type State } from "../deck.ts";
+import { FORMATS, formatName, illegalCards } from "../formats.ts";
 import * as store from "../store.ts";
 import { byId } from "./dom.ts";
 import { clearFilter } from "./list.ts";
@@ -15,13 +16,28 @@ const renameInput = byId<HTMLInputElement>("rename-input");
 const newDeckDialog = byId<HTMLDialogElement>("new-deck-dialog");
 const newDeckForm = byId<HTMLFormElement>("new-deck-form");
 const newDeckName = byId<HTMLInputElement>("new-deck-name");
+const formatSelect = byId<HTMLSelectElement>("format");
+const formatIssues = byId("format-issues");
+
+formatSelect.append(new Option("None", ""), ...Object.entries(FORMATS).map(([key, name]) => new Option(name, key)));
 
 export function renderDecks(state: State) {
   deckSelect.replaceChildren(
     ...state.decks.map((d) => new Option(d.name, d.id, false, d.id === state.activeDeckId)),
   );
-  deckSelect.disabled = renameButton.disabled = deleteButton.disabled = !activeDeck(state);
+  const deck = activeDeck(state);
+  deckSelect.disabled = renameButton.disabled = deleteButton.disabled = formatSelect.disabled = !deck;
+
+  formatSelect.value = deck?.format ?? "";
+  const illegal = deck?.format ? illegalCards(deck).length : 0;
+  formatIssues.hidden = illegal === 0;
+  formatIssues.textContent = `${illegal} ${illegal === 1 ? "card" : "cards"} not legal in ${formatName(deck?.format ?? "")}`;
 }
+
+formatSelect.addEventListener("change", () => {
+  const deckId = deckSelect.value;
+  store.update((s) => setFormat(s, deckId, formatSelect.value || null));
+});
 
 deckSelect.addEventListener("change", () => {
   // Each deck starts unfiltered.

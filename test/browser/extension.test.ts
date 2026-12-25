@@ -29,9 +29,18 @@ const DORAN: Entry = {
   manaValue: 3,
   typeLine: "Legendary Creature — Treefolk Shaman",
   uri: "https://scryfall.com/card/tsr/277",
+  legalities: { commander: "legal", modern: "not_legal" },
   quantity: 1,
 };
-const CHAPEL: Entry = { id: "x-chapel", name: "Isolated Chapel", manaCost: "", manaValue: 0, typeLine: "Land", quantity: 1 };
+const CHAPEL: Entry = {
+  id: "x-chapel",
+  name: "Isolated Chapel",
+  manaCost: "",
+  manaValue: 0,
+  typeLine: "Land",
+  legalities: { commander: "legal", modern: "legal" },
+  quantity: 1,
+};
 
 // One deck, "Doran", holding Doran, a Chapel, and two Bolts saved without
 // details, as when added offline.
@@ -68,6 +77,7 @@ for (const name of ["firefox", "chrome"] satisfies BrowserName[]) {
       const bolt = deckOf((await stored(d())).deckfall).cards.find((c) => c.name === BOLT.name);
       assert.equal(bolt?.typeLine, "Instant");
       assert.equal(bolt?.manaValue, 1);
+      assert.equal(bolt?.legalities?.commander, "legal");
       await eventually(d(), async () => /CREATURES.*INSTANTS.*LANDS/.test(await listText(d())));
     });
 
@@ -111,6 +121,31 @@ for (const name of ["firefox", "chrome"] satisfies BrowserName[]) {
       await d().sleep(300);
       assert.equal(await filter.getAttribute("value"), "");
       assert.match(await listText(d()), /Isolated Chapel/);
+    });
+
+    test("cards the chosen format does not allow get a red row, and the count shows beside the format", async () => {
+      const state = doranDeck();
+      deckOf(state).cards.push({ id: "x-crypt", name: "Mana Crypt", typeLine: "Artifact", manaValue: 0, legalities: { commander: "banned" }, quantity: 1 });
+      await reset(d(), state);
+      const illegalRows = () => d().findElements(By.css("#cards li.illegal"));
+      assert.equal((await illegalRows()).length, 0);
+
+      await d().findElement(By.css("#format option[value=commander]")).click();
+      await eventually(d(), async () => (await illegalRows()).length === 1);
+      const [row] = await illegalRows();
+      assert.match(await row!.getText(), /Mana Crypt/);
+      assert.equal(await row!.getAttribute("title"), "Banned in Commander");
+      assert.equal(await text(d(), "format-issues"), "1 card not legal in Commander");
+      assert.equal(deckOf((await stored(d())).deckfall).format, "commander");
+
+      // Doran is not legal in Modern; Bolt has no legalities yet, so it stays unmarked.
+      await d().findElement(By.css("#format option[value=modern]")).click();
+      await eventually(d(), async () => (await text(d(), "format-issues")) === "1 card not legal in Modern");
+      assert.match(await (await illegalRows())[0]!.getText(), /Doran, the Siege Tower/);
+
+      await d().findElement(By.css("#format option[value='']")).click();
+      await eventually(d(), async () => (await illegalRows()).length === 0);
+      assert.equal(await d().findElement(By.id("format-issues")).isDisplayed(), false);
     });
 
     test("resting on a card name shows its image", async () => {
