@@ -24,6 +24,7 @@ A browser extension for building Magic decks while you search [Scryfall](https:/
   Dwarves allow what their text says.
 - Commander decks badge Commander's Game Changers with **GC** and count them beside the format, since the
   brackets limit them: none in brackets 1 and 2, three in bracket 3, six in bracket 4.
+- A mana curve under the list counts the main deck's spells at each mana value, 0 to 7+, with their average.
 - The **$** button shows the deck's estimated cost at TCGplayer (dollars), Cardmarket (euros), or Cardhoarder
   (MTGO tickets), using each card's cheapest printing from Scryfall's daily prices, and what each row's copies
   cost. Prices stay hidden until it is pressed.
@@ -84,7 +85,7 @@ The modules under `src`:
 | `prices.ts` | The stores prices come from, and what a list of cards costs |
 | `content.ts` | The buttons on Scryfall's pages |
 | `background.ts` | The background fetch of card details |
-| `popup/` | The deck view: `main.ts` wires up `decks.ts` (header), `list.ts` (rows, sort, filter), `cards.ts` (categories, order, filter matching), `preview.ts`, `undo.ts`, `import-export.ts`, and `fetch-status.ts` |
+| `popup/` | The deck view: `main.ts` wires up `decks.ts` (header), `list.ts` (rows, sort, filter), `cards.ts` (categories, order, filter matching, mana curve), `curve.ts`, `preview.ts`, `undo.ts`, `import-export.ts`, and `fetch-status.ts` |
 
 `src/manifest.json` targets Firefox. The build (`build.mjs`) bundles each entry script with esbuild and derives
 Chrome's manifest from Firefox's, swapping the background scripts and sidebar for a service worker and Chrome's

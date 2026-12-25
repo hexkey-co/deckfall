@@ -7,6 +7,7 @@ import * as store from "../store.ts";
 import { renderDecks } from "./decks.ts";
 import { renderFetchStatus } from "./fetch-status.ts";
 import { renderImportExport } from "./import-export.ts";
+import { renderCurve } from "./curve.ts";
 import { renderList } from "./list.ts";
 
 document.body.classList.toggle("panel", new URLSearchParams(location.search).has("panel"));
@@ -24,6 +25,7 @@ function setState(next: State) {
   renderDecks(state);
   renderImportExport(state);
   renderList(state);
+  renderCurve(activeDeck(state));
   showFetchStatus();
 }
 

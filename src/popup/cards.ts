@@ -1,7 +1,7 @@
 // How the deck view groups, orders, filters, and counts cards. Nothing here
 // touches the page.
 
-import type { Card } from "../deck.ts";
+import type { Card, Entry } from "../deck.ts";
 
 // "1 card", "2 cards".
 export const cardCount = (n: number) => `${n} card${n === 1 ? "" : "s"}`;
@@ -34,11 +34,35 @@ const TYPE_PRECEDENCE: [type: string, category: string][] = [
   ["Sorcery", "Sorceries"],
 ];
 
+// The front face's supertypes and types, which come before the "—" that
+// starts the subtypes.
+const frontTypes = (typeLine: string) => typeLine.split(" // ")[0].split(" — ")[0].split(" ");
+
 export function category(card: Card): string {
   if (card.typeLine == null) return "Unknown"; // Details not fetched yet.
-  // Supertypes and types come before the "—" that starts the subtypes.
-  const types = card.typeLine.split(" // ")[0].split(" — ")[0].split(" ");
+  const types = frontTypes(card.typeLine);
   return TYPE_PRECEDENCE.find(([type]) => types.includes(type))?.[1] ?? "Other";
+}
+
+// The highest mana value the curve shows on its own; higher ones share its
+// last column, "7+".
+export const CURVE_TOP = 7;
+
+// How many copies of the entries' spells there are at each mana value, from
+// 0 to CURVE_TOP and over, and their average mana value. Lands, including
+// Dryad Arbor, are left out, as are cards whose details are not fetched yet.
+// Two-faced cards go by their front, so a spell with a land on its back,
+// such as Agadeem's Awakening, counts as a spell.
+export function manaCurve(entries: Entry[]): { counts: number[]; average: number } {
+  const counts = new Array<number>(CURVE_TOP + 1).fill(0);
+  let total = 0;
+  for (const entry of entries) {
+    if (entry.typeLine == null || entry.manaValue == null || frontTypes(entry.typeLine).includes("Land")) continue;
+    counts[Math.min(Math.floor(entry.manaValue), CURVE_TOP)]! += entry.quantity;
+    total += entry.manaValue * entry.quantity;
+  }
+  const spells = counts.reduce((a, b) => a + b, 0);
+  return { counts, average: spells ? total / spells : 0 };
 }
 
 const byName = (a: Card, b: Card) => a.name.localeCompare(b.name);

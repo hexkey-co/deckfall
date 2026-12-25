@@ -335,6 +335,24 @@ for (const name of ["firefox", "chrome"] satisfies BrowserName[]) {
       assert.equal(await d().findElement(By.id("cost-row")).isDisplayed(), false);
     });
 
+    test("the mana curve under the list counts the main deck's spells by mana value", async () => {
+      const state = doranDeck();
+      // The sideboard's spells and the lands stay off the curve.
+      deckOf(state).sideboard!.push({ ...DORAN, id: "x-sb", name: "Sideboard Doran" });
+      deckOf(state).cards.push({ ...DORAN, id: "x-7", name: "Big Spell", manaValue: 9, quantity: 2 });
+      await reset(d(), state);
+      const columns = async () =>
+        Promise.all(
+          (await d().findElements(By.css(".curve-column"))).map(async (c) => (await c.getText()).replace(/\s+/g, " ").trim()),
+        );
+      assert.deepEqual(await columns(), ["0", "1", "2", "1 3", "4", "5", "6", "2 7+"]);
+      assert.equal(await text(d(), "curve-average"), "avg 7.00");
+
+      await reset(d(), { activeDeckId: "d1", decks: [{ id: "d1", name: "Lands", cards: [CHAPEL], sideboard: [] }] });
+      await d().sleep(300);
+      assert.equal(await d().findElement(By.id("curve")).isDisplayed(), false);
+    });
+
     test("resting on a card name shows its image", async () => {
       await reset(d(), doranDeck());
       const name = d().findElement(By.xpath(`//span[@class="name"]/*[normalize-space()="${BOLT.name}"]`));

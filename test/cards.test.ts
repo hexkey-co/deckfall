@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { Card } from "../src/deck.ts";
-import { category, compareBy, matchesFilter } from "../src/popup/cards.ts";
+import type { Card, Entry } from "../src/deck.ts";
+import { category, compareBy, manaCurve, matchesFilter } from "../src/popup/cards.ts";
 
 const card = (name: string, details: Partial<Card> = {}): Card => ({ id: name, name, ...details });
 
@@ -104,4 +104,26 @@ test("the filter matches name or type line, ignoring case, accents, and surround
   assert.ok(!matchesFilter(doran, "enchantment"));
   assert.ok(!matchesFilter(card("Lightning Bolt"), "instant")); // no type line yet
   assert.ok(matchesFilter(card("Lightning Bolt"), "   "));
+});
+
+test("the mana curve counts copies of spells by mana value, with 7 and up together, and leaves out lands", () => {
+  const entry = (name: string, typeLine: string | undefined, manaValue: number | undefined, quantity = 1): Entry => ({
+    ...card(name, { typeLine, manaValue }),
+    quantity,
+  });
+  const curve = manaCurve([
+    entry("Lightning Bolt", "Instant", 1, 4),
+    entry("Tarmogoyf", "Creature — Lhurgoyf", 2, 3),
+    entry("Emrakul, the Aeons Torn", "Legendary Creature — Eldrazi", 15),
+    entry("Ulamog's Crusher", "Creature — Eldrazi", 8),
+    entry("Little Girl", "Creature — Human Child", 0.5),
+    entry("Agadeem's Awakening", "Sorcery // Land", 3),
+    entry("Dryad Arbor", "Land Creature — Forest Dryad", 0),
+    entry("Forest", "Basic Land — Forest", 0, 10),
+    entry("Not fetched yet", undefined, undefined, 2),
+  ]);
+  assert.deepEqual(curve.counts, [1, 4, 3, 1, 0, 0, 0, 2]);
+  // (0.5 + 4×1 + 3×2 + 3 + 15 + 8) / 11 spells
+  assert.equal(curve.average, 36.5 / 11);
+  assert.deepEqual(manaCurve([entry("Forest", "Basic Land — Forest", 0)]), { counts: [0, 0, 0, 0, 0, 0, 0, 0], average: 0 });
 });
