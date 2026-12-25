@@ -6,6 +6,7 @@ import { FORMATS, formatName, gameChangers, illegalCards } from "../formats.ts";
 import * as store from "../store.ts";
 import { byId } from "./dom.ts";
 import { clearFilter } from "./list.ts";
+import { offerUndoDeletion } from "./undo.ts";
 
 const header = document.querySelector("header")!;
 const deckSelect = byId<HTMLSelectElement>("deck-select");
@@ -82,9 +83,11 @@ renameInput.addEventListener("keydown", (event) => {
   }
 });
 
+// Deleting needs no confirmation: the undo bar and keys bring the deck back.
 deleteButton.addEventListener("click", async () => {
-  const deck = activeDeck(await store.load());
-  if (deck && confirm(`Delete "${deck.name}"?`)) store.update((s) => deleteDeck(s, deck.id));
+  const deckId = deckSelect.value;
+  const deleted = await store.update((s) => deleteDeck(s, deckId));
+  if (deleted) offerUndoDeletion(deleted);
 });
 
 // "+ New" asks for a name in a dialog; creating the deck makes it active.

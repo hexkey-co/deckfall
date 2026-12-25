@@ -61,7 +61,21 @@ export interface Deck {
 export interface State {
   activeDeckId: string | null;
   decks: Deck[];
+  // The last deck deleted, kept so the deletion can be undone, even after the
+  // popup closes. Missing when no deck has been deleted.
+  recentlyDeleted?: DeletedDeck | null;
 }
+
+// A deleted deck, where it was in the deck list, and when it was deleted, in
+// milliseconds since 1970.
+export interface DeletedDeck {
+  deck: Deck;
+  index: number;
+  deletedAt: number;
+}
+
+// How long a deleted deck can be brought back.
+export const RESTORE_FOR = 24 * 60 * 60 * 1000; // one day, in milliseconds
 
 export type Board = "cards" | "sideboard";
 
@@ -110,9 +124,31 @@ export function importDeck(state: State, name: string, cards: Entry[], sideboard
   Object.assign(createDeck(state, name), { cards, sideboard });
 }
 
-export function deleteDeck(state: State, deckId: string) {
-  state.decks = state.decks.filter((d) => d.id !== deckId);
+// Deletes a deck, keeping it as the recently deleted deck in place of any
+// deleted before, and returns it.
+export function deleteDeck(state: State, deckId: string, now = Date.now()): DeletedDeck | null {
+  const index = state.decks.findIndex((d) => d.id === deckId);
+  if (index === -1) return null;
+  const [deck] = state.decks.splice(index, 1);
   if (state.activeDeckId === deckId) state.activeDeckId = state.decks[0]?.id ?? null;
+  return (state.recentlyDeleted = { deck: deck!, index, deletedAt: now });
+}
+
+// The recently deleted deck, while it can still be brought back.
+export function deletedDeck(state: State, now = Date.now()): DeletedDeck | null {
+  const deleted = state.recentlyDeleted;
+  return deleted && now - deleted.deletedAt < RESTORE_FOR ? deleted : null;
+}
+
+// Brings back the recently deleted deck where it was in the deck list and
+// makes it the active deck. Returns whether there was one to bring back.
+export function restoreDeck(state: State, now = Date.now()): boolean {
+  const deleted = deletedDeck(state, now);
+  state.recentlyDeleted = null;
+  if (!deleted) return false;
+  state.decks.splice(Math.min(deleted.index, state.decks.length), 0, deleted.deck);
+  state.activeDeckId = deleted.deck.id;
+  return true;
 }
 
 export function renameDeck(state: State, deckId: string, name: string) {

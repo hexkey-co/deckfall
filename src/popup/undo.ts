@@ -1,26 +1,36 @@
-// Undoing card removals. Each removal shows a bar with Undo for a few
-// seconds; its countdown pauses while the pointer rests on it. Ctrl+Z (Cmd+Z
-// on a Mac) or U also undoes, and keeps working after the bar closes: each
-// press puts back the active deck's latest removal not yet undone. The keys
-// are left alone while a text field has focus, where they type or undo
-// typing, and U while a dropdown has focus. The history lasts as long as the page.
+// Undoing card removals and deck deletions. Each shows a bar with Undo for a
+// few seconds; its countdown pauses while the pointer rests on it. Ctrl+Z
+// (Cmd+Z on a Mac) or U also undoes, and keeps working after the bar closes:
+// each press undoes the latest of the recently deleted deck and the active
+// deck's card removals not yet undone. The keys are left alone while a text
+// field has focus, where they type or undo typing, and U while a dropdown has
+// focus.
+//
+// Card removals are remembered while the page is open; the deleted deck is
+// saved with the decks (see deck.ts), so its undo survives closing the popup.
 
-import { activeDeck, type Removal, restoreCard } from "../deck.ts";
+import {
+  activeDeck,
+  count,
+  type DeletedDeck,
+  deletedDeck,
+  type Removal,
+  restoreCard,
+  restoreDeck,
+} from "../deck.ts";
 import * as store from "../store.ts";
+import { cardCount } from "./cards.ts";
 import { byId } from "./dom.ts";
 
-const HISTORY = 50; // removals kept for undoing
+const HISTORY = 50; // card removals kept for undoing
 
 const bar = byId("undo");
 const message = bar.querySelector("span")!;
 const countdown = byId("undo-countdown");
-const history: Removal[] = [];
+const removals: { removal: Removal; at: number }[] = [];
 
-export function offerUndo(removal: Removal) {
-  history.push(removal);
-  if (history.length > HISTORY) history.shift();
-  const { quantity, name } = removal.entry;
-  message.textContent = `Removed ${quantity}× ${name}${removal.board === "sideboard" ? " from the sideboard" : ""}`;
+function showBar(text: string) {
+  message.textContent = text;
   bar.hidden = false;
   // Restart the countdown: its animation ending closes the bar.
   countdown.style.animation = "none";
@@ -30,16 +40,32 @@ export function offerUndo(removal: Removal) {
 
 const hideBar = () => (bar.hidden = true);
 
-// Puts back the active deck's latest removal, if it has one. Removals from
-// other decks wait until their deck is active again.
+export function offerUndo(removal: Removal) {
+  removals.push({ removal, at: Date.now() });
+  if (removals.length > HISTORY) removals.shift();
+  const { quantity, name } = removal.entry;
+  showBar(`Removed ${quantity}× ${name}${removal.board === "sideboard" ? " from the sideboard" : ""}`);
+}
+
+export function offerUndoDeletion({ deck }: DeletedDeck) {
+  showBar(`Deleted "${deck.name}" (${cardCount(count(deck.cards))})`);
+}
+
+// Undoes the latest change that can be undone from here: the recently deleted
+// deck, or a removal from the active deck. Removals from other decks wait
+// until their deck is active again.
 async function undo() {
   hideBar();
   await store.update((state) => {
     const deckId = activeDeck(state)?.id;
-    const index = history.findLastIndex((r) => r.deckId === deckId);
-    if (index === -1) return;
-    const [removal] = history.splice(index, 1);
-    restoreCard(state, removal!);
+    const index = removals.findLastIndex((r) => r.removal.deckId === deckId);
+    const latest = removals[index];
+    const deleted = deletedDeck(state);
+    if (deleted && (!latest || deleted.deletedAt >= latest.at)) restoreDeck(state);
+    else if (latest) {
+      removals.splice(index, 1);
+      restoreCard(state, latest.removal);
+    }
   });
 }
 

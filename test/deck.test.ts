@@ -7,10 +7,14 @@ import {
   createDeck,
   type Deck,
   deleteDeck,
+  deletedDeck,
+  RESTORE_FOR,
+  restoreDeck,
   emptyState,
   moveCard,
   removeCard,
   restoreCard,
+  setActiveDeck,
   setDetails,
   type State,
 } from "../src/deck.ts";
@@ -136,4 +140,52 @@ test("undo adds back to copies added since, and does nothing once the deck is go
   deleteDeck(state, "d1");
   restoreCard(state, removal);
   assert.deepEqual(state.decks, []);
+});
+
+test("a deleted deck comes back in its place, with its cards, as the active deck", () => {
+  const state = emptyState();
+  const first = createDeck(state, "First");
+  const second = createDeck(state, "Second");
+  second.cards.push({ ...bolt, quantity: 4 });
+  second.format = "modern";
+  createDeck(state, "Third");
+  setActiveDeck(state, second.id);
+  const kept = structuredClone(second);
+
+  const deleted = deleteDeck(state, second.id, 1_000);
+  assert.deepEqual(deleted, { deck: kept, index: 1, deletedAt: 1_000 });
+  assert.deepEqual(state.decks.map((d) => d.name), ["First", "Third"]);
+  assert.equal(state.activeDeckId, first.id);
+
+  assert.ok(restoreDeck(state, 2_000));
+  assert.deepEqual(state.decks.map((d) => d.name), ["First", "Second", "Third"]);
+  assert.deepEqual(state.decks[1], kept);
+  assert.equal(state.activeDeckId, second.id);
+  // It comes back once.
+  assert.ok(!restoreDeck(state, 3_000));
+  assert.equal(state.decks.length, 3);
+});
+
+test("only the last deleted deck comes back, and only within a day", () => {
+  const state = emptyState();
+  const first = createDeck(state, "First");
+  const second = createDeck(state, "Second");
+  deleteDeck(state, first.id, 0);
+  deleteDeck(state, second.id, 10);
+  assert.equal(deletedDeck(state, 10 + RESTORE_FOR - 1)?.deck.name, "Second");
+  assert.equal(deletedDeck(state, 10 + RESTORE_FOR), null);
+  assert.ok(!restoreDeck(state, 10 + RESTORE_FOR));
+  assert.deepEqual(state.decks, []);
+});
+
+test("a deck deleted from the end comes back at the end, even if decks were deleted since", () => {
+  const state = emptyState();
+  createDeck(state, "First");
+  const second = createDeck(state, "Second");
+  const third = createDeck(state, "Third");
+  const deleted = deleteDeck(state, third.id, 0)!;
+  state.decks = state.decks.filter((d) => d.id !== second.id); // gone some other way
+  state.recentlyDeleted = deleted;
+  assert.ok(restoreDeck(state, 1));
+  assert.deepEqual(state.decks.map((d) => d.name), ["First", "Third"]);
 });

@@ -9,8 +9,10 @@ A browser extension for building Magic decks while you search [Scryfall](https:/
   removes a copy, moves one between the main deck and the sideboard, or removes the card. Resting on a card's
   name shows its image, and a filter box narrows the list by name or type.
 - Removing a card, with × or by lowering its last copy, shows an **Undo** bar for six seconds (paused while the
-  pointer rests on it). Ctrl+Z, Cmd+Z, or U undo too, also after the bar closes: each press puts back the active
-  deck's latest removal. The keys are left alone while a text field has focus.
+  pointer rests on it). Deleting a deck works the same way, without a confirmation. Ctrl+Z, Cmd+Z, or U undo
+  too, also after the bar closes: each press undoes the latest of the active deck's removals and the last deleted
+  deck. The keys are left alone while a text field has focus. The last deleted deck stays saved for a day, so its
+  undo survives closing the popup.
 - Decks are created, renamed, deleted, and switched from the header. **Export** copies a deck as a list
   (`4 Lightning Bolt`, then the sideboard) and **Import** creates one from a pasted list in Arena, MTGO,
   Moxfield, or Archidekt format.

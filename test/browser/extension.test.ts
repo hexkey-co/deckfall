@@ -325,15 +325,52 @@ for (const name of ["firefox", "chrome"] satisfies BrowserName[]) {
       await d().sleep(400);
       assert.equal(deckOf((await stored(d())).deckfall).name, "Renamed");
 
-      await d().findElement(By.id("delete-deck")).click();
-      await (await d().switchTo().alert()).accept();
-      await d().sleep(400);
+      // Deleting asks nothing; the undo bar offers the deck back.
+      await click(d(), d().findElement(By.id("delete-deck")));
+      assert.match(await text(d(), "undo"), /^Deleted "Renamed" \(0 cards\)/);
       state = (await stored(d())).deckfall;
       assert.deepEqual(
         state.decks.map((deck) => deck.name),
         ["Doran"],
       );
       assert.equal(state.activeDeckId, "d1");
+    });
+
+    test("a deleted deck comes back with Undo or U, even after the deck view closes", async () => {
+      const state = doranDeck();
+      state.decks.unshift({ id: "d0", name: "First", cards: [], sideboard: [] });
+      await reset(d(), state);
+      const decks = async () => {
+        const saved = (await stored(d())).deckfall;
+        return { names: saved.decks.map((deck) => deck.name), active: deckOf(saved).name };
+      };
+
+      await click(d(), d().findElement(By.id("delete-deck")));
+      assert.match(await text(d(), "undo"), /^Deleted "Doran" \(4 cards\)/);
+      assert.deepEqual(await decks(), { names: ["First"], active: "First" });
+      await click(d(), d().findElement(By.id("undo-button")));
+      assert.deepEqual(await decks(), { names: ["First", "Doran"], active: "Doran" });
+
+      // Remove a card, then delete the deck: undo brings back the deck first,
+      // then the card, latest first.
+      await click(d(), await rowButton(d(), CHAPEL.name, "×"));
+      await click(d(), d().findElement(By.id("delete-deck")));
+      await d().actions().sendKeys("u").perform();
+      await d().sleep(400);
+      assert.deepEqual(await decks(), { names: ["First", "Doran"], active: "Doran" });
+      assert.ok(!(await listText(d())).includes(CHAPEL.name));
+      await d().actions().sendKeys("u").perform();
+      await d().sleep(400);
+      assert.match(await listText(d()), new RegExp(CHAPEL.name));
+
+      // Closing the popup forgets card removals but not the deleted deck.
+      await click(d(), d().findElement(By.id("delete-deck")));
+      await d().navigate().refresh();
+      await d().sleep(800);
+      assert.equal(await d().findElement(By.id("undo")).isDisplayed(), false);
+      await d().actions().sendKeys("u").perform();
+      await d().sleep(400);
+      assert.deepEqual(await decks(), { names: ["First", "Doran"], active: "Doran" });
     });
 
     test("import looks cards up on Scryfall, keeps the sideboard, and names cards it cannot find", async () => {
