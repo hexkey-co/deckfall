@@ -45,7 +45,7 @@ export function parseDeckLimit(oracleText: string): number | "any" | null {
 
 // The details Deckfall keeps from a Scryfall card object. Transform cards
 // keep their cost on the faces; the back face has none.
-function details(data: ScryfallCard): CardDetails {
+export function details(data: ScryfallCard): CardDetails {
   return {
     manaCost: data.mana_cost ?? data.card_faces?.[0]?.mana_cost ?? "",
     manaValue: data.cmc ?? data.card_faces?.[0]?.cmc ?? null,
@@ -56,8 +56,19 @@ function details(data: ScryfallCard): CardDetails {
   };
 }
 
-// Scryfall asks for 50 to 100 ms between requests.
-const pause = () => new Promise((resolve) => setTimeout(resolve, 100));
+// Scryfall answers 429 and blocks the browser for 30 seconds or more when
+// asked too often: search, named lookups, and the collection at most twice a
+// second, and everything else ten times a second. Every request waits its
+// turn here, so the page's requests stay within both limits.
+const SLOW_ENDPOINT = /^\/cards\/(search|named|collection)\b/;
+let nextRequest = 0;
+async function api(path: string, init?: RequestInit): Promise<Response> {
+  const now = Date.now();
+  const wait = nextRequest - now;
+  nextRequest = Math.max(nextRequest, now) + (SLOW_ENDPOINT.test(path) ? 500 : 100);
+  if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+  return fetch(`${API}${path}`, init);
+}
 
 const COLLECTION_SIZE = 75; // the most cards /cards/collection takes per request
 // The most cards one price search names: Scryfall reads about 1,000
@@ -72,8 +83,7 @@ const chunks = <T>(items: T[], size: number) =>
 async function collection(identifiers: ({ id: string } | { name: string })[]): Promise<ScryfallCard[]> {
   const cards: ScryfallCard[] = [];
   for (const chunk of chunks(identifiers, COLLECTION_SIZE)) {
-    await pause();
-    const response = await fetch(`${API}/cards/collection`, {
+    const response = await api("/cards/collection", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ identifiers: chunk }),
@@ -97,13 +107,13 @@ export function priceIn(data: ScryfallCard, source: PriceSource): number | null 
 // The cheapest printing's price at each store for every card named by oracle
 // id, as a Map from oracle id. Scryfall's prefer:usd-low (and eur, tix)
 // picks each card's cheapest printing, so each store takes one search per 20
-// cards. The three stores' searches run together, within Scryfall's limit of
-// ten requests a second. Throws when Scryfall cannot be reached.
+// cards. The three stores' searches run together, spaced to Scryfall's limit of
+// two searches a second (see api). Throws when Scryfall cannot be reached.
 async function fetchPrices(oracleIds: string[]): Promise<Map<string, Prices>> {
   const prices = new Map<string, Prices>(oracleIds.map((id) => [id, { usd: null, eur: null, tix: null }]));
   const search = async (ids: string, source: PriceSource) => {
     const query = new URLSearchParams({ q: `(${ids}) prefer:${source}-low`, unique: "cards" });
-    const response = await fetch(`${API}/cards/search?${query}`);
+    const response = await api(`/cards/search?${query}`);
     if (response.status === 404) return; // none of these cards
     if (!response.ok) throw new Error(`Scryfall answered ${response.status}`);
     for (const data of ((await response.json()) as { data: ScryfallCard[] }).data) {
@@ -112,29 +122,44 @@ async function fetchPrices(oracleIds: string[]): Promise<Map<string, Prices>> {
     }
   };
   for (const chunk of chunks(oracleIds, SEARCH_SIZE)) {
-    await pause();
     const ids = chunk.map((id) => `oracleid:${id}`).join(" or ");
     await Promise.all((Object.keys(PRICE_SOURCES) as PriceSource[]).map((source) => search(ids, source)));
   }
   return prices;
 }
 
-// The details of Scryfall card objects, as a Map from Scryfall id, with
-// prices when they could be fetched; without them, they are fetched again
-// later.
-async function detailsOf(cards: ScryfallCard[]): Promise<Map<string, CardDetails>> {
-  let prices: Map<string, Prices> | null = null;
+// The cheapest prices of Scryfall card objects, as a Map from Scryfall id,
+// empty when they could not be fetched; they are fetched again later.
+export async function pricesOf(cards: ScryfallCard[]): Promise<Map<string, { prices: Prices }>> {
   try {
-    prices = await fetchPrices([...new Set(cards.map(oracleId).filter((id) => id !== undefined))]);
+    const prices = await fetchPrices([...new Set(cards.map(oracleId).filter((id) => id !== undefined))]);
+    return new Map(
+      cards.flatMap((data) => {
+        const found = prices.get(oracleId(data) ?? "");
+        return found ? [[data.id, { prices: found }]] : [];
+      }),
+    );
   } catch {
-    // Leave the cards without prices.
+    return new Map();
   }
-  return new Map(
-    cards.map((data) => {
-      const found = prices?.get(oracleId(data) ?? "");
-      return [data.id, found ? { ...details(data), prices: found } : details(data)];
-    }),
-  );
+}
+
+// The details of Scryfall card objects, as a Map from Scryfall id, with
+// prices when they could be fetched.
+async function detailsOf(cards: ScryfallCard[]): Promise<Map<string, CardDetails>> {
+  const prices = await pricesOf(cards);
+  return new Map(cards.map((data) => [data.id, { ...details(data), ...prices.get(data.id) }]));
+}
+
+// One printing by Scryfall id, from /cards/:id, which Scryfall answers within
+// its faster limit. Null when Scryfall cannot be reached or has no such card.
+export async function fetchCard(id: string): Promise<ScryfallCard | null> {
+  try {
+    const response = await api(`/cards/${encodeURIComponent(id)}`);
+    return response.ok ? ((await response.json()) as ScryfallCard) : null;
+  } catch {
+    return null;
+  }
 }
 
 // Card details as a Map from Scryfall id to details, missing the cards
@@ -170,8 +195,7 @@ export async function findCards(names: string[]): Promise<Map<string, Card | nul
   const frontFaces = missing().filter((n) => n.includes(" // "));
   if (frontFaces.length) add(await collection(frontFaces.map((n) => ({ name: n.split(" // ")[0]! }))));
   for (const name of missing()) {
-    await pause();
-    const response = await fetch(`${API}/cards/named?exact=${encodeURIComponent(name)}`);
+    const response = await api(`/cards/named?exact=${encodeURIComponent(name)}`);
     if (response.status === 404) continue;
     if (!response.ok) throw new Error(`Scryfall answered ${response.status}`);
     const data = (await response.json()) as ScryfallCard;

@@ -272,7 +272,7 @@ export function restoreCard(state: State, removal: Removal) {
 
 // Applies a Map from Scryfall id to details, as scryfall.fetchDetails returns,
 // to every entry of that card in every deck.
-export function setDetails(state: State, detailsById: Map<string, CardDetails>) {
+export function setDetails(state: State, detailsById: Map<string, Partial<CardDetails>>) {
   for (const card of state.decks.flatMap(allCards)) {
     if (detailsById.has(card.id)) Object.assign(card, detailsById.get(card.id));
   }

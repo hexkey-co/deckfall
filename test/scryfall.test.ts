@@ -23,12 +23,15 @@ const CARDS = [
 const collectionFinds = (name: string) => CARDS.find((c) => c.name === name && !c.card_faces) ?? CARDS.find((c) => c.card_faces?.some((f) => f.name === name));
 
 let requests: string[] = [];
+let times: number[] = [];
 const realFetch = globalThis.fetch;
 function fakeScryfall(cards = CARDS) {
   requests = [];
+  times = [];
   globalThis.fetch = (async (url: string, init?: RequestInit) => {
     const { pathname, searchParams } = new URL(url);
     requests.push(pathname);
+    times.push(Date.now());
     const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
     if (pathname === "/cards/collection") {
       const asked = JSON.parse(String(init!.body)).identifiers as { name: string }[];
@@ -69,6 +72,10 @@ test("finds cards by full name, face, or any case in a few batched requests, wit
     "/cards/search",
     "/cards/search",
   ]);
+  // Scryfall blocks a browser that asks these endpoints more than twice a
+  // second, so each request waits half a second after the one before.
+  const gaps = times.slice(1).map((t, i) => t - times[i]!);
+  assert.ok(gaps.every((gap) => gap >= 490), `gaps: ${gaps}`);
 });
 
 test("names the collection misses are looked up one at a time", async () => {

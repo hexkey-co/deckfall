@@ -4,8 +4,17 @@
 // printing, that board holds. The buttons sit on the card image, the same way
 // on every page, and name the active deck when hovered.
 
-import { activeDeck, addCard, type Board, type Card, DEFAULT_DECK_NAME, type Entry, type State } from "./deck.ts";
-import { fetchDetails } from "./scryfall.ts";
+import {
+  activeDeck,
+  addCard,
+  type Board,
+  type Card,
+  DEFAULT_DECK_NAME,
+  type Entry,
+  setDetails,
+  type State,
+} from "./deck.ts";
+import { details, fetchCard, pricesOf } from "./scryfall.ts";
 import * as store from "./store.ts";
 
 const CARD_ID_IN_IMAGE = /\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\./;
@@ -34,9 +43,13 @@ function makeButton(card: Card, board: Board) {
   button.addEventListener("click", async (event) => {
     event.preventDefault();
     event.stopPropagation();
-    // Search results show only card images, so the rest comes from the API.
-    const details = await fetchDetails([card.id]);
-    store.update((s) => addCard(s, { ...card, ...details.get(card.id) }, board));
+    // Search results show only card images, so the rest comes from the API:
+    // the card's details first, then its prices, which take slower searches.
+    const data = await fetchCard(card.id);
+    await store.update((s) => addCard(s, { ...card, ...(data && details(data)) }, board));
+    if (!data) return;
+    const prices = await pricesOf([data]);
+    if (prices.size) await store.update((s) => setDetails(s, prices));
   });
   return button;
 }
