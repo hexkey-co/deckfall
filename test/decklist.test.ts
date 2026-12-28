@@ -5,10 +5,11 @@ import { formatDeckList, parseDeckList } from "../src/decklist.ts";
 
 const parse = (lines: string[]) => parseDeckList(lines.join("\n"));
 
-test("reads quantities written as 4, 4x, or not at all", () => {
-  assert.deepEqual(parse(["4 Lightning Bolt", "2x Negate", "Doran, the Siege Tower"]), [
+test("reads quantities written as 4, 4x, +4, or not at all", () => {
+  assert.deepEqual(parse(["4 Lightning Bolt", "2x Negate", "+3 Generous Gift", "Doran, the Siege Tower"]), [
     { board: "cards", quantity: 4, name: "Lightning Bolt" },
     { board: "cards", quantity: 2, name: "Negate" },
+    { board: "cards", quantity: 3, name: "Generous Gift" },
     { board: "cards", quantity: 1, name: "Doran, the Siege Tower" },
   ]);
 });

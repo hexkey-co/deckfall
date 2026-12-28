@@ -28,7 +28,8 @@ const SECTIONS: [RegExp, Board | null][] = [
   [/^maybe(board)?$/i, null],
 ];
 
-// Reads "4 Lightning Bolt", "4x Lightning Bolt", or "Lightning Bolt", ignoring
+// Reads "4 Lightning Bolt", "4x Lightning Bolt", "+4 Lightning Bolt" (as
+// lists of changes write additions), or "Lightning Bolt", ignoring
 // a trailing set and collector number such as "(2XM) 117" and foil marks such
 // as "*F*", and skipping comments. Returns { board, quantity, name } entries.
 // Cards go to the sideboard after a "Sideboard" header or with an "SB:"
@@ -57,7 +58,7 @@ export function parseDeckList(text: string): ListEntry[] {
       lineBoard = "sideboard";
       line = line.replace(/^SB:\s*/i, "");
     }
-    const match = line.match(/^(?:(\d+)\s*x?\s+)?(.+?)(?:\s+\([A-Za-z0-9]+\)(?:\s+\S+)?)?(?:\s+\*[A-Za-z]+\*)?$/);
+    const match = line.match(/^(?:\+?(\d+)\s*x?\s+)?(.+?)(?:\s+\([A-Za-z0-9]+\)(?:\s+\S+)?)?(?:\s+\*[A-Za-z]+\*)?$/);
     if (match) entries.push({ board: lineBoard, quantity: Number(match[1] ?? 1), name: match[2] });
   }
   return entries;
