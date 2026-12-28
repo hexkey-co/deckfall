@@ -511,11 +511,12 @@ body.panel #cards {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
-  cursor: help;
 }
 
+#cost .estimate,
 #cost .unpriced {
   color: #999;
+  cursor: help;
 }
 
 #price-source {

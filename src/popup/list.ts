@@ -123,20 +123,21 @@ function renderCost(deck: Deck) {
   const side = cost(deck.sideboard ?? [], source());
   const unpriced = main.unpriced + side.unpriced;
   costText.replaceChildren(
-    `≈ ${formatPrice(main.total, source())}`,
+    formatPrice(main.total, source()),
     ...(deck.sideboard?.length ? [` · SB ${formatPrice(side.total, source())}`] : []),
   );
+  const estimate = document.createElement("span");
+  estimate.className = "estimate";
+  estimate.textContent = " (est.)";
+  estimate.title = "Values taken from Scryfall";
+  costText.append(estimate);
   if (unpriced) {
     const note = document.createElement("span");
     note.className = "unpriced";
     note.textContent = ` · ${unpriced} unpriced`;
+    note.title = `${cardCount(unpriced)} without a ${PRICE_SOURCES[source()].store} price, left out of the total`;
     costText.append(note);
   }
-  costText.title =
-    `The cheapest printing of each card at ${PRICE_SOURCES[source()].store}, from Scryfall's daily prices, for the ` +
-    `main deck${deck.sideboard?.length ? " and, after SB, the sideboard" : ""}.` +
-    (unpriced ? ` ${cardCount(unpriced)} without a price there are left out.` : "") +
-    " Refresh fetches the prices again.";
 }
 
 // Empties the filter, as when switching to another deck.

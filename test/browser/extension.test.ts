@@ -312,17 +312,18 @@ for (const name of ["firefox", "chrome"] satisfies BrowserName[]) {
       assert.equal((await d().findElements(By.css(".price"))).length, 0);
       await d().findElement(By.id("show-cost")).click();
       // Doran and the Chapel cost $1.50 each; Bolt's prices are not fetched yet.
-      assert.equal(await text(d(), "cost"), "≈ $3.00 · SB $0.25 · 1 unpriced");
+      assert.equal(await text(d(), "cost"), "$3.00 · SB $0.25 (est.) · 1 unpriced");
+      assert.equal(await d().findElement(By.css("#cost .estimate")).getAttribute("title"), "Values taken from Scryfall");
       const priceOn = async (name: string) =>
         (await d().findElement(By.xpath(`//li[.//span[@class="name"][normalize-space()="${name}"]]/span[@class="price"]`))).getText();
       assert.equal(await priceOn(DORAN.name), "$1.50");
       assert.equal(await priceOn(BOLT.name), "–");
 
       await d().findElement(By.css("#price-source option[value=eur]")).click();
-      await eventually(d(), async () => (await text(d(), "cost")) === "≈ €2.50 · SB €0.10 · 1 unpriced");
+      await eventually(d(), async () => (await text(d(), "cost")) === "€2.50 · SB €0.10 (est.) · 1 unpriced");
       // Doran and the Chapel have no MTGO price.
       await d().findElement(By.css("#price-source option[value=tix]")).click();
-      await eventually(d(), async () => (await text(d(), "cost")) === "≈ 0.00 tix · SB 0.01 tix · 3 unpriced");
+      await eventually(d(), async () => (await text(d(), "cost")) === "0.00 tix · SB 0.01 tix (est.) · 3 unpriced");
 
       // The choice is kept for the next time the deck view opens.
       await d().navigate().refresh();
