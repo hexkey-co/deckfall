@@ -15,6 +15,8 @@ import {
   moveCard,
   removeCard,
   restoreCard,
+  setOwned,
+  ownedCopies,
   setActiveDeck,
   setDetails,
   type State,
@@ -204,4 +206,33 @@ test("extending a deck adds a list's copies to each board, joining cards it alre
   assert.deepEqual(state.decks[0]!.sideboard, [{ ...negate, quantity: 3 }, { ...bolt, quantity: 1 }]);
   assert.deepEqual(state.decks[1]!.cards, []); // only the named deck changes
   assert.equal(state.activeDeckId, "d1");
+});
+
+test("owned copies stay counted when copies move, leave, or come back", () => {
+  const state = withDeck({ cards: [{ ...bolt, quantity: 4 }] });
+  const deck = activeDeck(state)!;
+  setOwned(state, "d1", bolt.name, "cards", 9); // no more than the deck holds
+  assert.equal(ownedCopies(deck.cards[0]!), 4);
+  setOwned(state, "d1", bolt.name, "cards", 1);
+
+  // Unowned copies move first: one of four owned, so the moved copy is not.
+  moveCard(state, "d1", bolt.name, "cards", "sideboard");
+  assert.deepEqual([ownedCopies(deck.cards[0]!), ownedCopies(deck.sideboard![0]!)], [1, 0]);
+  moveCard(state, "d1", bolt.name, "cards", "sideboard");
+  moveCard(state, "d1", bolt.name, "cards", "sideboard");
+  // Now the last main-deck copy is the owned one, and it moves with its card.
+  moveCard(state, "d1", bolt.name, "cards", "sideboard");
+  assert.equal(deck.cards.length, 0);
+  assert.deepEqual([deck.sideboard![0]!.quantity, ownedCopies(deck.sideboard![0]!)], [4, 1]);
+
+  // Fewer copies than owned lowers the owned count, and adding back does not raise it.
+  setOwned(state, "d1", bolt.name, "sideboard", 3);
+  changeQuantity(state, "d1", bolt.name, -2, "sideboard");
+  changeQuantity(state, "d1", bolt.name, 2, "sideboard");
+  assert.equal(ownedCopies(deck.sideboard![0]!), 2);
+
+  // Undoing a removal brings its owned copies back with it.
+  const removal = removeCard(state, "d1", bolt.name, "sideboard")!;
+  restoreCard(state, removal);
+  assert.equal(ownedCopies(deck.sideboard![0]!), 2);
 });

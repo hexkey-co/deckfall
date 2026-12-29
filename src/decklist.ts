@@ -1,7 +1,7 @@
 // Deck lists as text, the format Arena, MTGO, Moxfield, and Archidekt use:
 // "4 Lightning Bolt" lines with a separate sideboard.
 
-import type { Board, Deck, Entry } from "./deck.ts";
+import { allCards, type Board, type Deck, type Entry, ownedCopies } from "./deck.ts";
 
 // A card line read from a deck list.
 export interface ListEntry {
@@ -19,6 +19,20 @@ export function formatDeckList(deck: Deck): string {
   const sideboard = deck.sideboard ?? [];
   const list = [...lines(deck.cards), ...(sideboard.length ? ["", "Sideboard", ...lines(sideboard)] : [])];
   return list.join("\n") + "\n";
+}
+
+// The copies the player still has to buy, as "2 Pensive Professor" lines,
+// counting both boards together; empty when they have every card.
+export function formatToBuyList(deck: Deck): string {
+  const needed = new Map<string, number>();
+  for (const entry of allCards(deck)) {
+    const need = entry.quantity - ownedCopies(entry);
+    if (need > 0) needed.set(entry.name, (needed.get(entry.name) ?? 0) + need);
+  }
+  return [...needed]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([name, n]) => `${n} ${name}\n`)
+    .join("");
 }
 
 // Section headers and the board their cards go to; null skips the section.

@@ -3,7 +3,7 @@
 //
 //   { activeDeckId, decks: [{ id, name, format, cards: [entry], sideboard: [entry] }] }
 //   entry: { id, name, manaCost, manaValue, typeLine, legalities, deckLimit, gameChanger, prices, image, uri,
-//            quantity }
+//            quantity, owned }
 //
 // cards is the main deck. Decks saved before sideboards existed have no
 // sideboard property; boardOf treats it as empty. A board is named by its
@@ -19,6 +19,9 @@
 // cheapest printing's price at each store (see prices.ts). All are missing
 // when the API could not be reached; legalities, deckLimit, gameChanger, and
 // prices are also missing for cards saved before Deckfall kept them.
+//
+// owned is how many of the entry's copies the player has, for the purchase
+// list; missing means none.
 //
 // format is Scryfall's key for the format the deck is built for, such as
 // "commander", or missing for a deck without one.
@@ -55,7 +58,11 @@ export type Legality = "legal" | "not_legal" | "restricted" | "banned";
 // A card in a deck, with the number of copies.
 export interface Entry extends Card {
   quantity: number;
+  owned?: number; // copies the player has, at most quantity
 }
+
+// How many of an entry's copies the player has.
+export const ownedCopies = (entry: Entry) => Math.min(entry.owned ?? 0, entry.quantity);
 
 export interface Deck {
   id: string;
@@ -234,6 +241,7 @@ export function changeQuantity(
   if (!entry) return null;
   const before = entry.quantity;
   entry.quantity += delta;
+  if (entry.owned) entry.owned = ownedCopies(entry);
   return entry.quantity <= 0 ? takeOff(deck, board, entry, before) : null;
 }
 
@@ -247,9 +255,19 @@ export function moveCard(state: State, deckId: string, cardName: string, from: B
   if (!entry) return;
   const target = boardOf(deck, to);
   const existing = target.find((c) => c.name === cardName);
-  if (existing) existing.quantity += 1;
-  else target.push({ ...entry, quantity: 1 });
+  // The copies the player has stay counted: an owned copy moves only when
+  // every copy left behind is owned too.
+  const ownedBefore = ownedCopies(entry);
   entry.quantity -= 1;
+  if (entry.owned) entry.owned = ownedCopies(entry);
+  const movedOwned = ownedBefore - ownedCopies(entry);
+  if (existing) {
+    existing.quantity += 1;
+    if (movedOwned) existing.owned = ownedCopies(existing) + movedOwned;
+  } else {
+    const { owned: _, ...card } = entry;
+    target.push({ ...card, quantity: 1, ...(movedOwned && { owned: movedOwned }) });
+  }
   if (entry.quantity <= 0) deck[from] = source.filter((c) => c !== entry);
 }
 
@@ -266,8 +284,17 @@ export function restoreCard(state: State, removal: Removal) {
   if (!deck) return;
   const entries = boardOf(deck, removal.board);
   const existing = entries.find((c) => c.name === removal.entry.name);
-  if (existing) existing.quantity += removal.entry.quantity;
-  else entries.splice(removal.index, 0, { ...removal.entry });
+  if (existing) {
+    const owned = ownedCopies(existing) + ownedCopies(removal.entry);
+    existing.quantity += removal.entry.quantity;
+    if (owned) existing.owned = owned;
+  } else entries.splice(removal.index, 0, { ...removal.entry });
+}
+
+// Sets how many copies of a card on a board the player has, from none to all.
+export function setOwned(state: State, deckId: string, cardName: string, board: Board, owned: number) {
+  const entry = findDeck(state, deckId)?.[board]?.find((c) => c.name === cardName);
+  if (entry) entry.owned = Math.max(0, Math.min(owned, entry.quantity));
 }
 
 // Applies a Map from Scryfall id to details, as scryfall.fetchDetails returns,

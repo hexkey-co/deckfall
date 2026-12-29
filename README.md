@@ -24,6 +24,9 @@ A browser extension for building Magic decks while you search [Scryfall](https:/
   Dwarves allow what their text says.
 - Commander decks badge Commander's Game Changers with **GC** and count them beside the format, since the
   brackets limit them: none in brackets 1 and 2, three in bracket 3, six in bracket 4.
+- The **🛒** button turns on the purchase list: each row gets a ring for the copies you own. A click marks one more
+  copy, and holding it marks them all. Prices show while it is on, each row pricing the copies left to buy, and a
+  bar shows how many copies are left and their cost, can hide the cards you own, and copies the rest as a list.
 - A mana curve under the list counts the main deck's spells at each mana value, 0 to 7+, with their average.
 - The **$** button shows the deck's estimated cost at TCGplayer (dollars), Cardmarket (euros), or Cardhoarder
   (MTGO tickets), using each card's cheapest printing from Scryfall's daily prices, and what each row's copies

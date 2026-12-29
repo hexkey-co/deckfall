@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Deck } from "../src/deck.ts";
-import { formatDeckList, parseDeckList } from "../src/decklist.ts";
+import { formatDeckList, formatToBuyList, parseDeckList } from "../src/decklist.ts";
 
 const parse = (lines: string[]) => parseDeckList(lines.join("\n"));
 
@@ -75,4 +75,19 @@ test("export writes a list that import reads back", () => {
 test("export leaves out the sideboard section when it is empty or missing", () => {
   const deck: Deck = { id: "d", name: "Old", cards: [{ id: "b", name: "Lightning Bolt", quantity: 4 }] };
   assert.equal(formatDeckList(deck), "4 Lightning Bolt\n");
+});
+
+test("the to-buy list counts copies still needed across both boards, by name", () => {
+  const deck: Deck = {
+    id: "d1",
+    name: "Doran",
+    cards: [
+      { id: "a", name: "Witherbloom Charm", quantity: 3, owned: 1 },
+      { id: "b", name: "Blech, Loafing Pest", quantity: 2, owned: 2 },
+      { id: "c", name: "Deathcap Glade", quantity: 1 },
+    ],
+    sideboard: [{ id: "a", name: "Witherbloom Charm", quantity: 2 }],
+  };
+  assert.equal(formatToBuyList(deck), "1 Deathcap Glade\n4 Witherbloom Charm\n");
+  assert.equal(formatToBuyList({ ...deck, cards: [deck.cards[1]!], sideboard: [] }), "");
 });

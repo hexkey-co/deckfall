@@ -87,11 +87,19 @@
         </label>
         <button id="sort-direction" type="button"></button>
         <button id="show-cost" type="button" aria-pressed="false">$</button>
+        <button id="buy-mode" type="button" aria-pressed="false">🛒</button>
       </span>
     </div>
     <div id="cost-row" hidden>
       <span id="cost"></span>
       <select id="price-source" aria-label="Price source"></select>
+    </div>
+    <div id="buy-row" hidden>
+      <span id="to-buy"></span>
+      <span id="buy-actions">
+        <label><input id="hide-owned" type="checkbox" /> Hide owned</label>
+        <button id="copy-to-buy" type="button" title="Copy the cards still to buy as a list">Copy list</button>
+      </span>
     </div>
     <input id="filter" type="search" placeholder="Filter by name or type" aria-label="Filter cards" hidden />
     <ul id="cards"></ul>

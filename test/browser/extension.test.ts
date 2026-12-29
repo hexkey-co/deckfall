@@ -354,6 +354,54 @@ for (const name of ["firefox", "chrome"] satisfies BrowserName[]) {
       assert.equal(await d().findElement(By.id("curve")).isDisplayed(), false);
     });
 
+    test("purchase mode marks owned copies by click or long press and counts what is left to buy", async () => {
+      await reset(d(), doranDeck());
+      assert.equal((await d().findElements(By.css(".owned-ring"))).length, 0);
+      await click(d(), d().findElement(By.id("buy-mode")));
+      // Prices show while buying, even with $ off: Doran and the Chapel cost
+      // $1.50 each, and the Bolts' prices are not fetched yet.
+      assert.equal(await text(d(), "to-buy"), "4 to buy · $3.00 (est.)");
+      assert.equal(await d().findElement(By.id("show-cost")).isEnabled(), false);
+      const ring = () =>
+        d().findElement(By.xpath(`//li[.//span[@class="name"][normalize-space()="${BOLT.name}"]]/button[contains(@class,"owned-ring")]`));
+      const owned = async () => deckOf((await stored(d())).deckfall).cards.find((c) => c.name === BOLT.name)?.owned;
+
+      // Each click marks one more of the two Bolts, then none again.
+      await click(d(), await ring());
+      assert.equal(await (await ring()).getText(), "1/2");
+      await click(d(), await ring());
+      assert.equal(await (await ring()).getText(), "✓");
+      assert.equal(await owned(), 2);
+      assert.equal(await text(d(), "to-buy"), "2 to buy · $3.00 (est.)");
+      await click(d(), await ring());
+      assert.equal(await owned(), 0);
+
+      // Holding marks every copy at once, without the click that ends the press.
+      await d().actions().move({ origin: await ring() }).press().pause(800).release().perform();
+      await d().sleep(400);
+      assert.equal(await owned(), 2);
+
+      // Rows price the copies left to buy: none for the owned Bolts, both Dorans.
+      const priceOn = async (name: string) =>
+        (await d().findElement(By.xpath(`//li[.//span[@class="name"][normalize-space()="${name}"]]/span[@class="price"]`))).getText();
+      await click(d(), await rowButton(d(), DORAN.name, "+"));
+      assert.equal(await priceOn(BOLT.name), "");
+      assert.equal(await priceOn(DORAN.name), "$3.00");
+
+      // In the side panel the list keeps filling the pane.
+      await browser.openDeckView("?panel");
+      const listWidth = () => d().executeScript<number>(`return document.getElementById("cards").offsetWidth;`);
+      const buying = await listWidth();
+      await click(d(), d().findElement(By.id("buy-mode")));
+      assert.equal(buying, await listWidth()); // the same width with the mode off
+      await click(d(), d().findElement(By.id("buy-mode")));
+
+      // Hide owned drops the Bolts and keeps the rest.
+      await click(d(), d().findElement(By.id("hide-owned")));
+      assert.ok(!(await listText(d())).includes(BOLT.name));
+      assert.match(await listText(d()), new RegExp(DORAN.name));
+    });
+
     test("resting on a card name shows its image", async () => {
       await reset(d(), doranDeck());
       const name = d().findElement(By.xpath(`//span[@class="name"]/*[normalize-space()="${BOLT.name}"]`));
