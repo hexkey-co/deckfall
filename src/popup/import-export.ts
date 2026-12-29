@@ -3,9 +3,9 @@
 // the active deck; both look each card up on Scryfall and share one form.
 // All three report in the status line under the form.
 
-import { activeDeck, allCards, count, type Entry, extendDeck, importDeck, type State } from "../deck.ts";
+import { activeDeck, allCards, count, extendDeck, importDeck, type State } from "../deck.ts";
 import { formatDeckList, parseDeckList } from "../decklist.ts";
-import { findCards } from "../scryfall.ts";
+import { lookUpList } from "../scryfall.ts";
 import * as store from "../store.ts";
 import { cardCount } from "./cards.ts";
 import { byId } from "./dom.ts";
@@ -81,22 +81,9 @@ importForm.addEventListener("submit", async (event) => {
   const target = extending;
   submitButton.disabled = true;
   showStatus(`Looking up ${cardCount(entries.length)} on Scryfall…`);
-  // Entries merge by Scryfall's name within each board, so "Delver of
-  // Secrets" and its full two-faced name become one entry.
-  const boards = { cards: new Map<string, Entry>(), sideboard: new Map<string, Entry>() };
-  const notFound: string[] = [];
+  let found: Awaited<ReturnType<typeof lookUpList>>;
   try {
-    const found = await findCards(entries.map((e) => e.name));
-    for (const entry of entries) {
-      const card = found.get(entry.name);
-      const merged = boards[entry.board];
-      if (!card) notFound.push(entry.name);
-      else {
-        const existing = merged.get(card.name);
-        if (existing) existing.quantity += entry.quantity;
-        else merged.set(card.name, { ...card, quantity: entry.quantity });
-      }
-    }
+    found = await lookUpList(entries);
   } catch {
     showStatus(`Could not reach Scryfall. Nothing was ${target ? "added" : "imported"}.`, true);
     return;
@@ -104,8 +91,7 @@ importForm.addEventListener("submit", async (event) => {
     submitButton.disabled = false;
   }
 
-  const cards = [...boards.cards.values()];
-  const sideboard = [...boards.sideboard.values()];
+  const { cards, sideboard, notFound } = found;
   if (cards.length + sideboard.length === 0) {
     showStatus(`None of these cards are on Scryfall: ${notFound.join(", ")}.`, true);
     return;

@@ -6,9 +6,13 @@
 // as cards added before Deckfall stored them or while Scryfall was
 // unreachable. The deck view asks for the same fetch again ("retry") or for
 // fresh details of every card in the active deck ("refresh").
+//
+// Pages of other sites ask it to import a deck list as a new deck (an
+// ImportRequest), since its lookups on Scryfall outlive the page.
 
-import { activeDeck, allCards, type Card, lacksDetails, setDetails } from "./deck.ts";
-import { fetchDetails } from "./scryfall.ts";
+import { activeDeck, allCards, type Card, count, importDeck, lacksDetails, setDetails } from "./deck.ts";
+import { forFormat, parseDeckList } from "./decklist.ts";
+import { fetchDetails, lookUpList } from "./scryfall.ts";
 import * as store from "./store.ts";
 
 async function fetchFor(cards: Card[]) {
@@ -39,7 +43,39 @@ async function refreshActiveDeck() {
 
 chrome.runtime.onStartup.addListener(fillMissingDetails);
 chrome.runtime.onInstalled.addListener(fillMissingDetails);
-chrome.runtime.onMessage.addListener((message) => {
+// A deck list to import as a new, active deck, with the format the list's
+// site gives (Scryfall's key, such as "commander") or null.
+export interface ImportRequest {
+  type: "import";
+  name: string;
+  format: string | null;
+  list: string;
+}
+
+// How many cards the import added to each board and the names Scryfall does
+// not know, or why nothing was imported.
+export type ImportResult = { cards: number; sideboard: number; notFound: string[] } | { error: string };
+
+async function importList({ name, format, list }: ImportRequest): Promise<ImportResult> {
+  const entries = forFormat(parseDeckList(list), format);
+  if (entries.length === 0) return { error: "No cards found in that list." };
+  let found: Awaited<ReturnType<typeof lookUpList>>;
+  try {
+    found = await lookUpList(entries);
+  } catch {
+    return { error: "Could not reach Scryfall. Nothing was imported." };
+  }
+  const { cards, sideboard, notFound } = found;
+  if (cards.length + sideboard.length === 0) return { error: "None of these cards are on Scryfall." };
+  await store.update((s) => importDeck(s, name, cards, sideboard, format));
+  return { cards: count(cards), sideboard: count(sideboard), notFound };
+}
+
+chrome.runtime.onMessage.addListener((message, _sender, respond) => {
   if (message === "retry") fillMissingDetails();
   if (message === "refresh") refreshActiveDeck();
+  if (message?.type === "import") {
+    importList(message as ImportRequest).then(respond);
+    return true; // respond comes later
+  }
 });

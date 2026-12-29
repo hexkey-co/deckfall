@@ -4,6 +4,9 @@
 // change to its pages fails these tests without any change to Deckfall.
 
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { after, before, describe, test } from "node:test";
 import { By, Key, until } from "selenium-webdriver";
 import type { Entry, State } from "../../src/deck.ts";
@@ -534,6 +537,95 @@ for (const name of ["firefox", "chrome"] satisfies BrowserName[]) {
         [["Negate", 1]],
       );
       assert.equal(await d().findElement(By.id("import-form")).isDisplayed(), false);
+    });
+
+    test("a site's Add to Deckfall imports its list as a new deck of its format, commander included", async () => {
+      await reset(d(), doranDeck());
+      // What MTGGoldfish's button sends: its download, which sets the
+      // commander apart after a blank line.
+      const result = await d().executeAsyncScript(
+        `chrome.runtime.sendMessage(arguments[0]).then(arguments[1]);`,
+        { type: "import", name: "Marchesa", format: "commander", list: "1 Sol Ring\n2 Swamp\n1 Notacardatallzz\n\n1 Marchesa, the Black Rose\n" },
+      );
+      assert.deepEqual(result, { cards: 4, sideboard: 0, notFound: ["Notacardatallzz"] });
+      const state = (await stored(d())).deckfall;
+      const deck = deckOf(state);
+      assert.equal(deck.name, "Marchesa");
+      assert.equal(deck.format, "commander");
+      assert.deepEqual(
+        deck.cards.map((c) => [c.name, c.quantity]),
+        [
+          ["Sol Ring", 1],
+          ["Swamp", 2],
+          ["Marchesa, the Black Rose", 1],
+        ],
+      );
+      assert.deepEqual(deck.sideboard, []);
+      assert.equal(state.decks.length, 2); // the Doran deck stays
+    });
+
+    test("MTGGoldfish deck pages get an Add to Deckfall button that sends the page's list", async () => {
+      // MTGGoldfish's bot check turns away WebDriver's browsers, so its
+      // script runs on a copy of a deck page, with Deckfall's messaging faked.
+      await d().get(pathToFileURL(path.join(import.meta.dirname, "fixtures/goldfish-deck.html")).href);
+      await d().executeScript(`
+        window.sent = [];
+        Object.defineProperty(window, "chrome", { configurable: true, value: { runtime: {
+          sendMessage: async (message) => (window.sent.push(message), { cards: 39, sideboard: 0, notFound: ["Phlage, Titan of Fire's Fury"] }),
+        } } });`);
+      await d().executeScript(fs.readFileSync(path.join(import.meta.dirname, `../../dist/${name}/goldfish.js`), "utf8"));
+
+      // The site moves between pages with Turbo, which swaps the body, and
+      // brings earlier pages back from copies holding dead clones of the buttons.
+      await d().executeScript(`document.body.replaceWith(document.body.cloneNode(true));`);
+      await d().sleep(200);
+
+      // One button per toolbar, after the Download menu rather than in it.
+      const buttons = await d().findElements(By.css(".deckfall-import"));
+      assert.equal(buttons.length, 2);
+      assert.equal((await d().findElements(By.css(".dropdown-menu .deckfall-import"))).length, 0);
+      assert.equal(
+        await d().executeScript(`return document.querySelector(".deckfall-import").previousElementSibling.className;`),
+        "dropdown-menu",
+      );
+
+      await buttons[0]!.click();
+      await eventually(d(), async () => (await buttons[0]!.getText()) === "Added to Deckfall");
+      const sent = await d().executeScript<{ list: string }[]>(`return window.sent;`);
+      // The commander is in the list already; the partner is not, so it leads.
+      assert.deepEqual(sent, [
+        {
+          type: "import",
+          name: "Marchesa Deck",
+          format: "commander",
+          list: "1 Tymna the Weaver\n1 Marchesa, the Black Rose\n35 Swamp\n1 Sol Ring\n1 Phlage, Titan of Fire's Fury",
+        },
+      ]);
+      assert.equal(await buttons[0]!.isEnabled(), false);
+      assert.match(
+        await d().executeScript<string>(`return document.querySelector(".deckfall-import ~ [role=status]").textContent;`),
+        /^Added "Marchesa Deck" to Deckfall: 39 cards\. Could not find: Phlage/,
+      );
+
+      // Without the hidden list, the button reads the Download link instead.
+      await d().navigate().refresh();
+      await d().executeScript(`
+        document.getElementById("deck_input_deck").remove();
+        window.sent = []; window.fetched = [];
+        window.fetch = async (url) => (window.fetched.push(url), new Response("4 Lightning Bolt\\n\\n1 Marchesa, the Black Rose\\n"));
+        Object.defineProperty(window, "chrome", { configurable: true, value: { runtime: {
+          sendMessage: async (message) => (window.sent.push(message), { cards: 5, sideboard: 0, notFound: [] }),
+        } } });`);
+      await d().executeScript(fs.readFileSync(path.join(import.meta.dirname, `../../dist/${name}/goldfish.js`), "utf8"));
+      const fallback = await d().findElement(By.css(".deckfall-import"));
+      await fallback.click();
+      await eventually(d(), async () => (await fallback.getText()) === "Added to Deckfall");
+      assert.deepEqual(await d().executeScript(`return window.fetched;`), ["/deck/download/8084199"]);
+      assert.equal(
+        (await d().executeScript<{ list: string }[]>(`return window.sent;`))[0]!.list,
+        "4 Lightning Bolt\n\n1 Marchesa, the Black Rose\n",
+      );
+      await browser.openDeckView(); // the next tests start from the deck view
     });
 
     test("Scryfall's + and + SB buttons add the card, with details, to the active deck", async () => {

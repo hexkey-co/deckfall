@@ -1,7 +1,8 @@
 // Scryfall's API and image servers: card details, lookups by name, and the
 // URLs of card images and mana symbols.
 
-import type { Card, CardDetails, Legality } from "./deck.ts";
+import type { Card, CardDetails, Entry, Legality } from "./deck.ts";
+import type { ListEntry } from "./decklist.ts";
 import { PRICE_SOURCES, type PriceSource, type Prices } from "./prices.ts";
 
 const API = "https://api.scryfall.com";
@@ -231,4 +232,25 @@ export function imageUrl(id: string): string | null {
 // The image of a mana symbol written as in a mana cost, such as "{W/U}".
 export function symbolUrl(symbol: string): string {
   return `https://svgs.scryfall.io/card-symbols/${symbol.slice(1, -1).replaceAll("/", "")}.svg`;
+}
+
+// Looks up a deck list's cards on Scryfall and merges them into a deck's two
+// boards by Scryfall's name, so "Delver of Secrets" and its full two-faced
+// name become one entry. Names Scryfall does not know come back in notFound.
+// Throws when Scryfall cannot be reached.
+export async function lookUpList(entries: ListEntry[]): Promise<{ cards: Entry[]; sideboard: Entry[]; notFound: string[] }> {
+  const boards = { cards: new Map<string, Entry>(), sideboard: new Map<string, Entry>() };
+  const notFound: string[] = [];
+  const found = await findCards(entries.map((e) => e.name));
+  for (const entry of entries) {
+    const card = found.get(entry.name);
+    const merged = boards[entry.board];
+    if (!card) notFound.push(entry.name);
+    else {
+      const existing = merged.get(card.name);
+      if (existing) existing.quantity += entry.quantity;
+      else merged.set(card.name, { ...card, quantity: entry.quantity });
+    }
+  }
+  return { cards: [...boards.cards.values()], sideboard: [...boards.sideboard.values()], notFound };
 }

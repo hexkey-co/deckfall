@@ -27,6 +27,8 @@ A browser extension for building Magic decks while you search [Scryfall](https:/
 - The **🛒** button turns on the purchase list: each row gets a ring for the copies you own. A click marks one more
   copy, and holding it marks them all. Prices show while it is on, each row pricing the copies left to buy, and a
   bar shows how many copies are left and their cost, can hide the cards you own, and copies the rest as a list.
+- On MTGGoldfish deck pages, **Add to Deckfall** beside Download imports the deck as a new deck, with its name
+  and format; Commander decks keep their commander in the main deck.
 - A mana curve under the list counts the main deck's spells at each mana value, 0 to 7+, with their average.
 - The **$** button shows the deck's estimated cost at TCGplayer (dollars), Cardmarket (euros), or Cardhoarder
   (MTGO tickets), using each card's cheapest printing from Scryfall's daily prices, and what each row's copies
@@ -87,6 +89,7 @@ The modules under `src`:
 | `formats.ts`    | The formats a deck can name, and which cards each one does not allow                                                                                                                                                               |
 | `prices.ts`     | The stores prices come from, and what a list of cards costs                                                                                                                                                                        |
 | `content.ts`    | The buttons on Scryfall's pages                                                                                                                                                                                                    |
+| `goldfish.ts`   | The Add to Deckfall button on MTGGoldfish's deck pages                                                                                                                                                                             |
 | `background.ts` | The background fetch of card details                                                                                                                                                                                               |
 | `popup/`        | The deck view: `main.ts` wires up `decks.ts` (header), `list.ts` (rows, sort, filter), `cards.ts` (categories, order, filter matching, mana curve), `curve.ts`, `preview.ts`, `undo.ts`, `import-export.ts`, and `fetch-status.ts` |
 

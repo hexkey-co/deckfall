@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Deck } from "../src/deck.ts";
-import { formatDeckList, formatToBuyList, parseDeckList } from "../src/decklist.ts";
+import { formatDeckList, formatToBuyList, forFormat, parseDeckList } from "../src/decklist.ts";
 
 const parse = (lines: string[]) => parseDeckList(lines.join("\n"));
 
@@ -90,4 +90,15 @@ test("the to-buy list counts copies still needed across both boards, by name", (
   };
   assert.equal(formatToBuyList(deck), "1 Deathcap Glade\n4 Witherbloom Charm\n");
   assert.equal(formatToBuyList({ ...deck, cards: [deck.cards[1]!], sideboard: [] }), "");
+});
+
+test("formats without a sideboard keep a list's set-apart cards, such as the commander, in the main deck", () => {
+  const entries = parse(["1 Sol Ring", "1 Island", "", "1 Marchesa, the Black Rose"]);
+  assert.equal(entries.at(-1)?.board, "sideboard");
+  assert.deepEqual(
+    forFormat(entries, "commander").map((e) => e.board),
+    ["cards", "cards", "cards"],
+  );
+  assert.deepEqual(forFormat(entries, "modern"), entries);
+  assert.deepEqual(forFormat(entries, null), entries);
 });

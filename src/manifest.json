@@ -36,6 +36,14 @@
       "css": [
         "content.css"
       ]
+    },
+    {
+      "matches": [
+        "https://www.mtggoldfish.com/*"
+      ],
+      "js": [
+        "goldfish.js"
+      ]
     }
   ],
   "browser_specific_settings": {

@@ -135,8 +135,8 @@ export function createDeck(state: State, name: string): Deck {
 }
 
 // Adds a deck holding the given entries and makes it the active deck.
-export function importDeck(state: State, name: string, cards: Entry[], sideboard: Entry[]) {
-  Object.assign(createDeck(state, name), { cards, sideboard });
+export function importDeck(state: State, name: string, cards: Entry[], sideboard: Entry[], format?: string | null) {
+  Object.assign(createDeck(state, name), { cards, sideboard, ...(format && { format }) });
 }
 
 // Deletes a deck, keeping it as the recently deleted deck in place of any

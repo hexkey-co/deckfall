@@ -2,6 +2,7 @@
 // "4 Lightning Bolt" lines with a separate sideboard.
 
 import { allCards, type Board, type Deck, type Entry, ownedCopies } from "./deck.ts";
+import { hasSideboard } from "./formats.ts";
 
 // A card line read from a deck list.
 export interface ListEntry {
@@ -33,6 +34,13 @@ export function formatToBuyList(deck: Deck): string {
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([name, n]) => `${n} ${name}\n`)
     .join("");
+}
+
+// A list's entries as a deck of the format holds them: formats without a
+// sideboard, such as Commander, play every card, so lists that set the
+// commander apart after a blank line keep it in the main deck.
+export function forFormat(entries: ListEntry[], format: string | null): ListEntry[] {
+  return format && !hasSideboard(format) ? entries.map((e) => ({ ...e, board: "cards" })) : entries;
 }
 
 // Section headers and the board their cards go to; null skips the section.

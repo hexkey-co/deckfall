@@ -32,6 +32,13 @@ export function formatName(format: string): string {
   return FORMATS[format] ?? format;
 }
 
+// The key of a format named as other sites write it, such as "Commander" or
+// "penny dreadful", or null for a format Deckfall does not know.
+export function formatByName(name: string): string | null {
+  const wanted = name.trim().toLowerCase();
+  return Object.keys(FORMATS).find((key) => FORMATS[key]!.toLowerCase() === wanted) ?? null;
+}
+
 // Formats that allow one copy of each card; the rest allow four. These are
 // Commander and its relatives, which also have no sideboard.
 const SINGLETON = new Set(["commander", "brawl", "standardbrawl", "oathbreaker", "paupercommander", "duel", "predh", "gladiator"]);

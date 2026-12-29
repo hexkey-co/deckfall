@@ -11,7 +11,12 @@
 import * as esbuild from "esbuild";
 import fs from "node:fs";
 
-const ENTRIES = { background: "src/background.ts", content: "src/content.ts", popup: "src/popup/main.ts" };
+const ENTRIES = {
+  background: "src/background.ts",
+  content: "src/content.ts",
+  goldfish: "src/goldfish.ts",
+  popup: "src/popup/main.ts",
+};
 const STATIC = ["src/popup/popup.html", "src/popup/popup.css", "src/content.css"];
 
 const manifests = {

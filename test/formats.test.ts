@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Deck, Entry } from "../src/deck.ts";
-import { describeIllegality, gameChangers, illegalCards, illegality, isGameChanger } from "../src/formats.ts";
+import { describeIllegality, formatByName, gameChangers, illegalCards, illegality, isGameChanger } from "../src/formats.ts";
 import { parseDeckLimit } from "../src/scryfall.ts";
 
 const solRing: Entry = {
@@ -156,4 +156,11 @@ test("Game Changers count only in Commander, and not on the sideboard", () => {
   assert.deepEqual(gameChangers({ ...deck, format: null }), []);
   // They are legal: being one does not make a card illegal.
   assert.deepEqual(illegalCards(deck), []);
+});
+
+test("formats are found by the names other sites give them, in any case", () => {
+  assert.equal(formatByName("Commander"), "commander");
+  assert.equal(formatByName(" penny dreadful "), "penny");
+  assert.equal(formatByName("Pauper Commander"), "paupercommander");
+  assert.equal(formatByName("Canadian Highlander"), null);
 });
