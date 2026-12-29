@@ -1,6 +1,7 @@
 {
   "name": "deckfall",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "build": "node build.mjs",

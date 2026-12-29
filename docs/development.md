@@ -1,0 +1,79 @@
+# Developing Deckfall
+
+## Build and load it
+
+Run `npm install` once, then `npm run build`, which writes `dist/firefox` and `dist/chrome`.
+`npm run watch` builds again on every change. The scripts need Node 22.18 or newer, which runs TypeScript
+directly.
+
+- **Firefox**: open `about:debugging#/runtime/this-firefox`, click _Load Temporary Add-on…_, and pick
+  `dist/firefox/manifest.json`. Click _Reload_ there after each build.
+- **Chrome**: open `chrome://extensions`, turn on _Developer mode_, click _Load unpacked_, and pick `dist/chrome`.
+  Click the extension's reload button after each build.
+
+## How it fits together
+
+Three parts of the extension run in different places and share one saved state:
+
+```
+ Scryfall page              deck view                   background
+ (content.ts)               (popup/, popup or panel)    (background.ts)
+ + and + SB buttons         lists and edits decks       fetches card details
+        │                          │                           │
+        └──────────── store.ts: storage.local ─────────────────┘
+                      deck state + fetch status
+```
+
+- **A click on +** fetches the card's details from Scryfall, then adds it through `store.update`, which reads,
+  changes, and saves the state under a lock so the popup, the panel, and Scryfall tabs cannot overwrite each
+  other. Every page listens for storage changes and redraws, which is how the deck view and the badges on
+  Scryfall stay current.
+- **The background script** fills in missing details when the browser starts, and on the deck view's Retry and
+  Refresh messages. It also imports MTGGoldfish decks for `goldfish.ts`: imports save the deck as soon as the cards
+  are found, then ask for this fetch to add their prices. It runs there so that closing the popup does not cut a fetch short. It records its
+  progress as the fetch status, which the deck view's banner shows.
+
+The modules under `src`:
+
+| Module          | What it owns                                                                                                                                                                                                                       |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `deck.ts`       | The state's types and every change to decks, as plain functions with no storage                                                                                                                                                    |
+| `store.ts`      | Loading, saving, and watching the state and the fetch status                                                                                                                                                                       |
+| `scryfall.ts`   | Scryfall's API and the URLs of card images and mana symbols                                                                                                                                                                        |
+| `decklist.ts`   | Reading and writing deck lists as text                                                                                                                                                                                             |
+| `formats.ts`    | The formats a deck can name, and which cards each one does not allow                                                                                                                                                               |
+| `prices.ts`     | The stores prices come from, and what a list of cards costs                                                                                                                                                                        |
+| `content.ts`    | The buttons on Scryfall's pages                                                                                                                                                                                                    |
+| `goldfish.ts`   | The Add to Deckfall button on MTGGoldfish's deck pages                                                                                                                                                                             |
+| `background.ts` | The background fetch of card details, and MTGGoldfish imports                                                                                                                                                                      |
+| `popup/`        | The deck view: `main.ts` wires up `decks.ts` (header), `list.ts` (rows, sort, filter), `cards.ts` (categories, order, filter matching, mana curve), `curve.ts`, `preview.ts`, `undo.ts`, `import-export.ts`, and `fetch-status.ts` |
+
+`src/manifest.json` targets Firefox. The build (`build.mjs`) bundles each entry script with esbuild and derives
+Chrome's manifest from Firefox's, swapping the background scripts and sidebar for a service worker and Chrome's
+side panel, since each browser warns about the other's keys.
+
+## Checks
+
+- `npm test` runs the unit tests for deck changes, deck lists, format legality, categories, sorting, and the filter, with Node's
+  test runner on the TypeScript source. They take well under a second.
+- `npm run lint` checks the types (`npm run typecheck`), builds, and checks the Firefox build against Firefox's
+  rules.
+- `npm run test:browser` builds, then drives the extension in real Firefox and Chrome against live Scryfall with
+  Selenium: the Scryfall buttons, the deck view, import, and the background fetch. It needs Firefox installed;
+  Selenium downloads the drivers and Chrome for Testing on first run. Set `HEADED=1` to watch. A Scryfall outage
+  or page change can fail it with no change to Deckfall, so it is separate from `npm test`.
+
+On GitHub, `.github/workflows/ci.yml` runs `npm test` and `npm run lint` on every push and pull request.
+`.github/workflows/browser.yml` runs the browser tests nightly and from the Actions tab's _Run workflow_ button.
+
+## Package it for the stores
+
+`npm run build` first, then:
+
+- **Firefox Add-ons**: `npx web-ext build` writes `web-ext-artifacts/deckfall-<version>.zip` from `dist/firefox`.
+  The scripts are bundled by esbuild, so Mozilla's review asks for the source as well: upload a zip of this
+  repository without `node_modules` and `dist`, and point the reviewer at this file's build steps.
+- **Chrome Web Store**: `npx web-ext build --source-dir dist/chrome --filename "deckfall-chrome-{version}.zip"`
+  zips `dist/chrome` the same way.
+
+Bump `version` in `src/manifest.json` before each release; both builds take it from there.
