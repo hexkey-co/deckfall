@@ -12,105 +12,117 @@
       <button id="dismiss-fetch" type="button" title="Dismiss">×</button>
     </p>
 
-    <header>
-      <select id="deck-select" aria-label="Active deck"></select>
-      <button id="new-deck" type="button" title="Create a new deck">+ New</button>
-      <button id="rename-deck" type="button" title="Rename this deck">Rename</button>
-      <button id="delete-deck" class="danger" type="button" title="Delete this deck (Undo brings it back)">Delete</button>
-    </header>
+    <!-- The active deck: picking, creating, renaming, its format, and the list actions. -->
+    <section id="deck-settings">
+      <header>
+        <select id="deck-select" aria-label="Active deck"></select>
+        <button id="new-deck" type="button" title="Create a new deck">+ New</button>
+        <button id="rename-deck" type="button" title="Rename this deck">Rename</button>
+        <button id="delete-deck" class="danger" type="button" title="Delete this deck (Undo brings it back)">Delete</button>
+      </header>
 
-    <div id="format-row">
-      <label>
-        Format
-        <select id="format"></select>
-      </label>
-      <span id="format-issues" hidden></span>
-      <span id="game-changers" hidden></span>
-    </div>
+      <div id="format-row">
+        <label>
+          Format
+          <select id="format"></select>
+        </label>
+        <span id="format-issues" hidden></span>
+        <span id="game-changers" hidden></span>
+      </div>
 
-    <form id="rename-form" hidden>
-      <input id="rename-input" aria-label="Deck name" required />
-      <button type="submit">Save</button>
-      <button id="rename-cancel" type="button">Cancel</button>
-    </form>
+      <form id="rename-form" hidden>
+        <input id="rename-input" aria-label="Deck name" required />
+        <button type="submit">Save</button>
+        <button id="rename-cancel" type="button">Cancel</button>
+      </form>
 
-    <dialog id="new-deck-dialog" aria-labelledby="new-deck-title">
-      <form id="new-deck-form">
-        <h2 id="new-deck-title">New deck</h2>
-        <input id="new-deck-name" placeholder="Deck name" aria-label="Deck name" required />
-        <div class="dialog-buttons">
-          <button id="new-deck-cancel" type="button">Cancel</button>
-          <button type="submit">Create</button>
+      <dialog id="new-deck-dialog" aria-labelledby="new-deck-title">
+        <form id="new-deck-form">
+          <h2 id="new-deck-title">New deck</h2>
+          <input id="new-deck-name" placeholder="Deck name" aria-label="Deck name" required />
+          <div class="dialog-buttons">
+            <button id="new-deck-cancel" type="button">Cancel</button>
+            <button type="submit">Create</button>
+          </div>
+        </form>
+      </dialog>
+
+      <div id="deck-actions">
+        <button id="export-deck" type="button" disabled title="Copy this deck to the clipboard as a list">Export</button>
+        <button id="import-deck" type="button" title="Create a deck from a pasted list">Import</button>
+        <button id="extend-deck" type="button" disabled title="Add the cards of a pasted list to this deck">Extend</button>
+        <button id="refresh-deck" type="button" disabled title="Fetch every card's details in this deck again from Scryfall">
+          Refresh
+        </button>
+      </div>
+    </section>
+
+    <!-- Import and Extend read a pasted list here. -->
+    <section id="deck-io">
+      <form id="import-form" hidden>
+        <textarea
+          id="import-text"
+          rows="8"
+          required
+          aria-label="Deck list"
+          spellcheck="false"
+          placeholder="Paste a deck list, one card per line:&#10;4 Lightning Bolt&#10;1 Doran, the Siege Tower"
+        ></textarea>
+        <div>
+          <input id="import-name" placeholder="Deck name (optional)" aria-label="Deck name" />
+          <button type="submit">Import</button>
+          <button id="import-cancel" type="button">Cancel</button>
         </div>
       </form>
-    </dialog>
 
-    <div id="deck-actions">
-      <button id="export-deck" type="button" disabled title="Copy this deck to the clipboard as a list">Export</button>
-      <button id="import-deck" type="button" title="Create a deck from a pasted list">Import</button>
-      <button id="extend-deck" type="button" disabled title="Add the cards of a pasted list to this deck">Extend</button>
-      <button id="refresh-deck" type="button" disabled title="Fetch every card's details in this deck again from Scryfall">
-        Refresh
-      </button>
-    </div>
+      <p id="import-status" class="notice" role="status" hidden>
+        <span></span>
+        <button type="button" title="Dismiss">×</button>
+      </p>
+    </section>
 
-    <form id="import-form" hidden>
-      <textarea
-        id="import-text"
-        rows="8"
-        required
-        aria-label="Deck list"
-        spellcheck="false"
-        placeholder="Paste a deck list, one card per line:&#10;4 Lightning Bolt&#10;1 Doran, the Siege Tower"
-      ></textarea>
-      <div>
-        <input id="import-name" placeholder="Deck name (optional)" aria-label="Deck name" />
-        <button type="submit">Import</button>
-        <button id="import-cancel" type="button">Cancel</button>
+    <!-- The active deck's cards: filter, sort and view controls, and the list. -->
+    <section id="deck-list" aria-label="Cards">
+      <input id="filter" type="search" placeholder="Filter by name or type" aria-label="Filter cards" hidden />
+
+      <div id="toolbar">
+        <p id="summary"></p>
+        <span id="sort-controls">
+          <label>
+            Sort by
+            <select id="sort">
+              <option value="name">Name</option>
+              <option value="manaValue">Mana cost</option>
+            </select>
+          </label>
+          <button id="sort-direction" type="button"></button>
+          <button id="show-cost" type="button" aria-pressed="false">$</button>
+          <button id="buy-mode" type="button" aria-pressed="false">🛒</button>
+        </span>
       </div>
-    </form>
+      <div id="cost-row" hidden>
+        <span id="cost"></span>
+        <select id="price-source" aria-label="Price source"></select>
+      </div>
+      <div id="buy-row" hidden>
+        <span id="to-buy"></span>
+        <span id="buy-actions">
+          <label><input id="hide-owned" type="checkbox" /> Hide owned</label>
+          <button id="copy-to-buy" type="button" title="Copy the cards still to buy as a list">Copy list</button>
+        </span>
+      </div>
+      <ul id="cards"></ul>
+      <p id="empty" hidden>Click + on a card in Scryfall to add it to this deck.</p>
+      <p id="no-matches" hidden>No cards match.</p>
+    </section>
 
-    <p id="import-status" class="notice" role="status" hidden>
-      <span></span>
-      <button type="button" title="Dismiss">×</button>
-    </p>
-
-    <input id="filter" type="search" placeholder="Filter by name or type" aria-label="Filter cards" hidden />
-
-    <div id="toolbar">
-      <p id="summary"></p>
-      <span id="sort-controls">
-        <label>
-          Sort by
-          <select id="sort">
-            <option value="name">Name</option>
-            <option value="manaValue">Mana cost</option>
-          </select>
-        </label>
-        <button id="sort-direction" type="button"></button>
-        <button id="show-cost" type="button" aria-pressed="false">$</button>
-        <button id="buy-mode" type="button" aria-pressed="false">🛒</button>
-      </span>
-    </div>
-    <div id="cost-row" hidden>
-      <span id="cost"></span>
-      <select id="price-source" aria-label="Price source"></select>
-    </div>
-    <div id="buy-row" hidden>
-      <span id="to-buy"></span>
-      <span id="buy-actions">
-        <label><input id="hide-owned" type="checkbox" /> Hide owned</label>
-        <button id="copy-to-buy" type="button" title="Copy the cards still to buy as a list">Copy list</button>
-      </span>
-    </div>
-    <ul id="cards"></ul>
-    <p id="empty" hidden>Click + on a card in Scryfall to add it to this deck.</p>
-    <p id="no-matches" hidden>No cards match.</p>
+    <!-- The mana curve of the main deck's spells. -->
     <section id="curve" aria-label="Mana curve" hidden>
       <h2><span>Mana curve</span><span id="curve-average"></span></h2>
       <div id="curve-bars"></div>
     </section>
 
+    <!-- Floating over the page: the undo bar and the card preview. -->
     <div id="undo" role="status" hidden>
       <span></span>
       <button id="undo-button" type="button" title="Undo (Ctrl+Z or U)">Undo</button>
