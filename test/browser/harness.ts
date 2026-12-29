@@ -108,9 +108,13 @@ export function start(name: BrowserName): Promise<Browser> {
   return name === "firefox" ? startFirefox() : startChrome();
 }
 
-// The deck view renders once it has read the saved state.
+// The deck view renders once it has read the saved state. A tab Firefox has
+// just opened may not hold the page yet, so a missing summary means wait.
 async function waitForDeckView(driver: WebDriver) {
-  await driver.wait(async () => (await driver.findElement(By.id("summary")).getText()) !== "", 10_000);
+  await driver.wait(async () => {
+    const summary = await driver.findElements(By.id("summary"));
+    return summary.length > 0 && (await summary[0]!.getText()) !== "";
+  }, 10_000);
 }
 
 // These run in an extension page, the only place that can reach its storage.
