@@ -182,7 +182,9 @@ export function namesOf(data: ScryfallCard): string[] {
 // Looks cards up by name as deck lists write them: the full name or either
 // face of a two-faced card, in any case. Returns a Map from each name to a
 // deck entry without a quantity, or to null when Scryfall has no such card.
-// Throws when Scryfall cannot be reached.
+// The entries lack prices, whose searches take longer than the lookups; the
+// background script fetches them once the cards are saved. Throws when
+// Scryfall cannot be reached.
 //
 // /cards/collection looks up 75 names at a time but misses some full names of
 // two-faced cards, such as "Dusk // Dawn", so those are asked for again by
@@ -203,8 +205,6 @@ export async function findCards(names: string[]): Promise<Map<string, Card | nul
     byName.set(name.toLowerCase(), data);
   }
 
-  const cards = [...new Set(byName.values())];
-  const detailsById = await detailsOf(cards);
   return new Map(
     names.map((name) => {
       const data = byName.get(name.toLowerCase());
@@ -216,7 +216,7 @@ export async function findCards(names: string[]): Promise<Map<string, Card | nul
           name: data.name,
           image: (data.image_uris ?? data.card_faces?.[0]?.image_uris)?.normal ?? null,
           uri: data.scryfall_uri.split("?")[0],
-          ...detailsById.get(data.id)!,
+          ...details(data),
         },
       ];
     }),

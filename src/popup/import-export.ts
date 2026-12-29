@@ -106,5 +106,6 @@ importForm.addEventListener("submit", async (event) => {
     await store.update((s) => importDeck(s, name, cards, sideboard));
     showStatus(`Imported ${counts} into "${name}".${missing}`, notFound.length > 0);
   }
+  chrome.runtime.sendMessage("retry"); // the prices, which lookUpList leaves out
   closeForm();
 });

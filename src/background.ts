@@ -8,7 +8,8 @@
 // fresh details of every card in the active deck ("refresh").
 //
 // Pages of other sites ask it to import a deck list as a new deck (an
-// ImportRequest), since its lookups on Scryfall outlive the page.
+// ImportRequest), since its lookups on Scryfall outlive the page. Imports save
+// their cards without prices and ask for this fetch ("retry") to add them.
 
 import { activeDeck, allCards, type Card, count, importDeck, lacksDetails, setDetails } from "./deck.ts";
 import { forFormat, parseDeckList } from "./decklist.ts";
@@ -68,6 +69,7 @@ async function importList({ name, format, list }: ImportRequest): Promise<Import
   const { cards, sideboard, notFound } = found;
   if (cards.length + sideboard.length === 0) return { error: "None of these cards are on Scryfall." };
   await store.update((s) => importDeck(s, name, cards, sideboard, format));
+  fillMissingDetails(); // the prices, which the lookups leave out
   return { cards: count(cards), sideboard: count(sideboard), notFound };
 }
 
