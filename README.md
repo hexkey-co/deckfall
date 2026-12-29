@@ -41,7 +41,7 @@ Works in Firefox 142+ and Chromium browsers (Chrome, Edge, Brave).
 ## Open the deck view beside the page
 
 - **Firefox**: pick Deckfall in Firefox's sidebar (View → Sidebar, or the sidebar button), or bind a shortcut
-  at `about:addons` → ⚙ → *Manage Extension Shortcuts*.
+  at `about:addons` → ⚙ → _Manage Extension Shortcuts_.
 - **Chrome**: open the side panel (the side panel button in the toolbar) and pick Deckfall from its menu.
 
 ## Load it for development
@@ -50,9 +50,9 @@ Run `npm install` once, then `npm run build`, which writes `dist/firefox` and `d
 `npm run watch` builds again on every change. The scripts need Node 22.18 or newer, which runs TypeScript
 directly.
 
-- **Firefox**: open `about:debugging#/runtime/this-firefox`, click *Load Temporary Add-on…*, and pick
-  `dist/firefox/manifest.json`. Click *Reload* there after each build.
-- **Chrome**: open `chrome://extensions`, turn on *Developer mode*, click *Load unpacked*, and pick `dist/chrome`.
+- **Firefox**: open `about:debugging#/runtime/this-firefox`, click _Load Temporary Add-on…_, and pick
+  `dist/firefox/manifest.json`. Click _Reload_ there after each build.
+- **Chrome**: open `chrome://extensions`, turn on _Developer mode_, click _Load unpacked_, and pick `dist/chrome`.
   Click the extension's reload button after each build.
 
 ## How it fits together
@@ -78,17 +78,17 @@ Three parts of the extension run in different places and share one saved state:
 
 The modules under `src`:
 
-| Module | What it owns |
-| --- | --- |
-| `deck.ts` | The state's types and every change to decks, as plain functions with no storage |
-| `store.ts` | Loading, saving, and watching the state and the fetch status |
-| `scryfall.ts` | Scryfall's API and the URLs of card images and mana symbols |
-| `decklist.ts` | Reading and writing deck lists as text |
-| `formats.ts` | The formats a deck can name, and which cards each one does not allow |
-| `prices.ts` | The stores prices come from, and what a list of cards costs |
-| `content.ts` | The buttons on Scryfall's pages |
-| `background.ts` | The background fetch of card details |
-| `popup/` | The deck view: `main.ts` wires up `decks.ts` (header), `list.ts` (rows, sort, filter), `cards.ts` (categories, order, filter matching, mana curve), `curve.ts`, `preview.ts`, `undo.ts`, `import-export.ts`, and `fetch-status.ts` |
+| Module          | What it owns                                                                                                                                                                                                                       |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `deck.ts`       | The state's types and every change to decks, as plain functions with no storage                                                                                                                                                    |
+| `store.ts`      | Loading, saving, and watching the state and the fetch status                                                                                                                                                                       |
+| `scryfall.ts`   | Scryfall's API and the URLs of card images and mana symbols                                                                                                                                                                        |
+| `decklist.ts`   | Reading and writing deck lists as text                                                                                                                                                                                             |
+| `formats.ts`    | The formats a deck can name, and which cards each one does not allow                                                                                                                                                               |
+| `prices.ts`     | The stores prices come from, and what a list of cards costs                                                                                                                                                                        |
+| `content.ts`    | The buttons on Scryfall's pages                                                                                                                                                                                                    |
+| `background.ts` | The background fetch of card details                                                                                                                                                                                               |
+| `popup/`        | The deck view: `main.ts` wires up `decks.ts` (header), `list.ts` (rows, sort, filter), `cards.ts` (categories, order, filter matching, mana curve), `curve.ts`, `preview.ts`, `undo.ts`, `import-export.ts`, and `fetch-status.ts` |
 
 `src/manifest.json` targets Firefox. The build (`build.mjs`) bundles each entry script with esbuild and derives
 Chrome's manifest from Firefox's, swapping the background scripts and sidebar for a service worker and Chrome's
@@ -106,4 +106,4 @@ side panel, since each browser warns about the other's keys.
   or page change can fail it with no change to Deckfall, so it is separate from `npm test`.
 
 On GitHub, `.github/workflows/ci.yml` runs `npm test` and `npm run lint` on every push and pull request.
-`.github/workflows/browser.yml` runs the browser tests nightly and from the Actions tab's *Run workflow* button.
+`.github/workflows/browser.yml` runs the browser tests nightly and from the Actions tab's _Run workflow_ button.
