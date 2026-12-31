@@ -74,13 +74,13 @@ On GitHub, `.github/workflows/ci.yml` runs `npm test` and `npm run lint` on ever
 
 ## Package it for the stores
 
-`npm run build` first, then:
+Commit everything, then run `npm run package`. It runs `npm run lint` and writes three zips to `web-ext-artifacts`:
 
-- **Firefox Add-ons**: `npx web-ext build` writes `web-ext-artifacts/deckfall-<version>.zip` from `dist/firefox`.
-  The scripts are bundled by esbuild, so Mozilla's review asks for the source as well: upload a zip of this
-  repository without `node_modules` and `dist`, and point the reviewer at this file's build steps.
-- **Chrome Web Store**: `npx web-ext build --source-dir dist/chrome --filename "deckfall-chrome-{version}.zip"`
-  zips `dist/chrome` the same way.
+- `deckfall-firefox-<version>.zip` to upload to Firefox Add-ons.
+- `deckfall-chrome-<version>.zip` to upload to the Chrome Web Store.
+- `deckfall-source-<version>.zip`, the last commit's source. Firefox Add-ons asks for it because esbuild bundles
+  the scripts; its reviewers rebuild the extension with `npm ci` and `npm run build`, which need Node 22.18 or
+  newer.
 
 Store screenshots are in `docs/store`: 2560×1600 for Firefox Add-ons, and the 1280×800 copies in `docs/store/chrome`
 that the Chrome Web Store requires.

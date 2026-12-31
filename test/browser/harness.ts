@@ -19,7 +19,7 @@ const ROOT = path.resolve(import.meta.dirname, "../..");
 const headless = !process.env.HEADED;
 
 // Firefox names the extension's pages by a random id unless told one.
-const FIREFOX_ID = "deckfall@jmg-duarte";
+const FIREFOX_ID = "deckfall@hexkey-co";
 const FIREFOX_UUID = "0b3e9d55-6f3a-4f53-9a8e-0f1c2d3e4f50";
 
 export interface Browser {
