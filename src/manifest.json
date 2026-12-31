@@ -3,6 +3,11 @@
   "name": "Deckfall",
   "version": "0.1.0",
   "description": "Build decks while you search Scryfall: add cards with one click.",
+  "icons": {
+    "48": "icons/icon-48.png",
+    "96": "icons/icon-96.png",
+    "128": "icons/icon-128.png"
+  },
   "permissions": [
     "storage"
   ],
@@ -13,12 +18,20 @@
   },
   "action": {
     "default_title": "Deckfall",
-    "default_popup": "popup.html"
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png"
+    }
   },
   "sidebar_action": {
     "default_title": "Deckfall",
     "default_panel": "popup.html?panel",
-    "open_at_install": false
+    "open_at_install": false,
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png"
+    }
   },
   "commands": {
     "_execute_sidebar_action": {

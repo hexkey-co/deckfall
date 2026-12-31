@@ -29,9 +29,14 @@ const manifests = {
   }),
 };
 
-// Copies the files esbuild does not handle and writes the manifest.
+// Copies the files esbuild does not handle, with the icon's PNGs (see
+// icons.mjs), and writes the manifest.
 function copyStatic(out, browser) {
   for (const file of STATIC) fs.copyFileSync(file, `${out}/${file.split("/").pop()}`);
+  fs.mkdirSync(`${out}/icons`, { recursive: true });
+  for (const file of fs.readdirSync("icon").filter((f) => f.endsWith(".png"))) {
+    fs.copyFileSync(`icon/${file}`, `${out}/icons/${file}`);
+  }
   const manifest = manifests[browser](JSON.parse(fs.readFileSync("src/manifest.json", "utf8")));
   fs.writeFileSync(`${out}/manifest.json`, JSON.stringify(manifest, null, 2) + "\n");
 }

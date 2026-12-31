@@ -52,12 +52,18 @@ The modules under `src`:
 Chrome's manifest from Firefox's, swapping the background scripts and sidebar for a service worker and Chrome's
 side panel, since each browser warns about the other's keys.
 
+## The icon
+
+`icon/icon.svg` is the icon's source. Chrome takes no SVG icons, so `npm run icons` renders it into
+`icon/icon-<size>.png` at 16, 32, 48, 96, and 128 pixels, and the build copies those into both extensions. Run it
+after changing the SVG and commit the PNGs; `npm run lint` fails while they are out of date.
+
 ## Checks
 
 - `npm test` runs the unit tests for deck changes, deck lists, format legality, categories, sorting, and the filter, with Node's
   test runner on the TypeScript source. They take well under a second.
-- `npm run lint` checks the types (`npm run typecheck`), builds, and checks the Firefox build against Firefox's
-  rules.
+- `npm run lint` checks the types (`npm run typecheck`), that the icon PNGs match `icon/icon.svg`, builds, and
+  checks the Firefox build against Firefox's rules.
 - `npm run test:browser` builds, then drives the extension in real Firefox and Chrome against live Scryfall with
   Selenium: the Scryfall buttons, the deck view, import, and the background fetch. It needs Firefox installed;
   Selenium downloads the drivers and Chrome for Testing on first run. Set `HEADED=1` to watch. A Scryfall outage
