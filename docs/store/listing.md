@@ -48,9 +48,9 @@ No privacy policy is needed; the manifest declares that Deckfall collects no dat
 
 **Notes to the reviewer:**
 
-> The scripts are bundled with esbuild from the TypeScript in `src`. To rebuild them from the attached source, use
-> Node 22.18 or newer and run `npm ci` and then `npm run build`. The result in `dist/firefox` matches the uploaded
-> package. `docs/development.md` describes the build in detail.
+> The scripts are bundled with esbuild from the TypeScript in `src`. The attached source's README, under "Build from
+> source", gives the requirements and steps: on any OS with Node.js 22.18 or newer (releases use Node.js 24), run
+> `npm ci` and then `npm run build`. The result in `dist/firefox` matches the uploaded package file for file.
 >
 > Deckfall's content scripts run on scryfall.com, to add its buttons to card images, and on www.mtggoldfish.com, to
 > add an import button to deck pages. Card details and prices come from Scryfall's public API (api.scryfall.com).

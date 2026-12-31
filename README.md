@@ -33,6 +33,33 @@ Deckfall works in Firefox 142 or newer and in Chromium browsers (Chrome, Edge, B
 yet. Until then, build it and load it from source as [docs/development.md](docs/development.md#build-and-load-it)
 describes.
 
+## Build from source
+
+These steps build an exact copy of the extension that is published on Firefox Add-ons.
+
+**Requirements**
+
+- Any operating system Node.js supports: Linux, macOS, or Windows. Releases are built on Ubuntu, and the steps are
+  tested on macOS 27.
+- Node.js 22.18 or newer, with the npm it ships. Releases use Node.js 24; tested with Node.js 24.6.0 and npm
+  11.5.1.
+- Internet access for `npm ci`, which downloads the exact dependency versions in `package-lock.json`.
+
+**Install Node.js and npm**
+
+Download the LTS installer from [nodejs.org](https://nodejs.org/en/download), which includes npm, or use a version
+manager such as `nvm install 24`. Check with `node --version` and `npm --version`.
+
+**Build**
+
+1. Unpack the source and open a terminal in its folder, the one holding `package.json`.
+2. Run `npm ci` to install the dependencies.
+3. Run `npm run build`. It runs `build.mjs`, which bundles the TypeScript in `src` with esbuild and copies the HTML,
+   CSS, icons, and manifest.
+
+The Firefox extension is then in `dist/firefox`, with the same files as the published package; `dist/chrome` holds
+the Chrome version. `npm run package` zips both, along with the source.
+
 ## Privacy
 
 Decks are saved only in your browser. Deckfall talks to no server except Scryfall's public API, for card details and
