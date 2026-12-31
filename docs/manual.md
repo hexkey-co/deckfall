@@ -26,7 +26,7 @@ Every card image on Scryfall gets two buttons in its top right corner, in search
 Once a deck holds a card, its button shows how many copies, such as **+ 2**. The buttons show up when you hover the
 card, and stay visible on cards already in the deck.
 
-![Deckfall's buttons on Scryfall's search results](images/scryfall.jpg)
+![Deckfall's buttons on Scryfall, with the deck view in the sidebar](store/1-search.jpg)
 
 The card shows up in the deck view right away. Its details, such as mana cost and legality, arrive a moment later.
 

@@ -3,7 +3,7 @@
 Build Magic: The Gathering decks while you search [Scryfall](https://scryfall.com). Deckfall puts a **+** button on
 every card, and keeps your decks in a panel beside the page.
 
-![Deckfall's buttons on Scryfall](docs/images/scryfall.jpg)
+![Deckfall beside a Scryfall search](docs/store/1-search.jpg)
 
 ## What it does
 

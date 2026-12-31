@@ -76,4 +76,7 @@ On GitHub, `.github/workflows/ci.yml` runs `npm test` and `npm run lint` on ever
 - **Chrome Web Store**: `npx web-ext build --source-dir dist/chrome --filename "deckfall-chrome-{version}.zip"`
   zips `dist/chrome` the same way.
 
+Store screenshots are in `docs/store`: 2560×1600 for Firefox Add-ons, and the 1280×800 copies in `docs/store/chrome`
+that the Chrome Web Store requires.
+
 Bump `version` in `src/manifest.json` before each release; both builds take it from there.
