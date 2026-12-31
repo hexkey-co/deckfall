@@ -72,17 +72,24 @@ after changing the SVG and commit the PNGs; `npm run lint` fails while they are 
 On GitHub, `.github/workflows/ci.yml` runs `npm test` and `npm run lint` on every push and pull request.
 `.github/workflows/browser.yml` runs the browser tests nightly and from the Actions tab's _Run workflow_ button.
 
-## Package it for the stores
+## Release it
 
-Commit everything, then run `npm run package`. It runs `npm run lint` and writes three zips to `web-ext-artifacts`:
+Bump `version` in `src/manifest.json`, commit, and push a tag naming that version, such as `v1.2.0`. The release
+workflow (`.github/workflows/release.yml`) then checks that the tag matches the manifest's version, runs the checks,
+and attaches three zips to a GitHub release:
 
 - `deckfall-firefox-<version>.zip` to upload to Firefox Add-ons.
 - `deckfall-chrome-<version>.zip` to upload to the Chrome Web Store.
-- `deckfall-source-<version>.zip`, the last commit's source. Firefox Add-ons asks for it because esbuild bundles
-  the scripts; its reviewers rebuild the extension with `npm ci` and `npm run build`, which need Node 22.18 or
-  newer.
+- `deckfall-source-<version>.zip`, the tagged source. Firefox Add-ons asks for it because esbuild bundles the
+  scripts; its reviewers rebuild the extension with `npm ci` and `npm run build`, which need Node 22.18 or newer.
+
+When the repository has the secrets `AMO_JWT_ISSUER` and `AMO_JWT_SECRET`, an API key from
+[Firefox Add-ons](https://addons.mozilla.org/developers/addon/api/key/), the workflow also submits the version and its
+source for review, with the listing in `docs/store/amo-metadata.json`. Mozilla emails the result. Without the
+secrets, upload the zips by hand.
+
+`npm run package` builds the same zips locally into `web-ext-artifacts`. It refuses to run with uncommitted changes,
+since the source zip holds the last commit.
 
 Store screenshots are in `docs/store`: 2560×1600 for Firefox Add-ons, and the 1280×800 copies in `docs/store/chrome`
 that the Chrome Web Store requires.
-
-Bump `version` in `src/manifest.json` before each release; both builds take it from there.

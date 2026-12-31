@@ -2,6 +2,9 @@
 // extensions to upload, and the source zip Firefox Add-ons asks for because
 // the scripts are bundled. The source is the last commit, so this refuses to
 // run with uncommitted changes, which would be in the build but not the source.
+//
+// With --tag vX.Y.Z, as the release workflow passes, it first checks that the
+// tag names the manifest's version.
 
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -15,6 +18,11 @@ if (execFileSync("git", ["status", "--porcelain"], { encoding: "utf8" }).trim())
 }
 
 const { version } = JSON.parse(fs.readFileSync("src/manifest.json", "utf8"));
+const tag = process.argv[process.argv.indexOf("--tag") + 1];
+if (process.argv.includes("--tag") && tag !== `v${version}`) {
+  console.error(`The tag ${tag} does not match the manifest's version ${version}; tag v${version} instead.`);
+  process.exit(1);
+}
 run("npm", "run", "lint");
 run("npx", "web-ext", "build", "--overwrite-dest", "--filename", `deckfall-firefox-${version}.zip`);
 run(

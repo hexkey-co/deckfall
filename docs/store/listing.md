@@ -1,7 +1,7 @@
 # Store listing
 
-The text to paste into each store's listing form. Upload the zips from `npm run package` and the screenshots in this
-folder (`chrome/` for the Chrome Web Store).
+The text for each store's listing. Releases attach the zips to upload, and the screenshots are in this folder
+(`chrome/` for the Chrome Web Store).
 
 ## Shared
 
@@ -39,11 +39,12 @@ folder (`chrome/` for the Chrome Web Store).
 
 ## Firefox Add-ons
 
-**Categories:** Games & Entertainment, Shopping
+The release workflow submits the listing in `amo-metadata.json`: this summary and description, the categories Games
+& Entertainment and Shopping, the MIT license, the support site, and these notes for Mozilla's reviewer. Change
+both files together. Mozilla takes the metadata from a version's submission only when the add-on is new; later edits
+go through the listing page.
 
-**Tags:** magic the gathering, mtg, scryfall, deck builder
-
-**Privacy policy:** none needed; the manifest declares that Deckfall collects no data.
+No privacy policy is needed; the manifest declares that Deckfall collects no data.
 
 **Notes to the reviewer:**
 

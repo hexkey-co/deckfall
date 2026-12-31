@@ -1,0 +1,24 @@
+{
+  "name": {
+    "en-US": "Deckfall"
+  },
+  "summary": {
+    "en-US": "Build Magic: The Gathering decks while you search Scryfall. Add cards with one click and keep your deck beside the page."
+  },
+  "description": {
+    "en-US": "Deckfall puts a + button on every card on Scryfall. Click it and the card goes into your deck, which stays open in the sidebar while you keep searching.\n\n- Add cards to the main deck or the sideboard with one click, from search results or card pages.\n- Keep as many decks as you like, listed by type with mana costs, sorted by name or mana cost, with card previews and a mana curve.\n- Pick a format and see which cards it bans or does not allow, and which cards go over the copy limit. Commander decks count their Game Changers.\n- Import and export lists from Arena, MTGO, Moxfield, Archidekt and most other sites, or add an MTGGoldfish deck with one click.\n- Estimate a deck's cost at TCGplayer, Cardmarket or Cardhoarder, mark the cards you own, and copy the list of cards you still need.\n- Undo any removal, even a deleted deck.\n\nYour decks are saved only in your browser. Deckfall collects no data and talks only to Scryfall's public API.\n\nDeckfall is not made by or affiliated with Scryfall, MTGGoldfish or Wizards of the Coast. Card data and images come from Scryfall."
+  },
+  "categories": {
+    "firefox": ["games-entertainment", "shopping"]
+  },
+  "homepage": {
+    "en-US": "https://github.com/hexkey-co/deckfall"
+  },
+  "support_url": {
+    "en-US": "https://github.com/hexkey-co/deckfall/issues"
+  },
+  "version": {
+    "license": "MIT",
+    "approval_notes": "The scripts are bundled with esbuild from the TypeScript in `src`. To rebuild them from the attached source, use Node 22.18 or newer and run `npm ci` and then `npm run build`. The result in `dist/firefox` matches the uploaded package. `docs/development.md` describes the build in detail.\n\nDeckfall's content scripts run on scryfall.com, to add its buttons to card images, and on www.mtggoldfish.com, to add an import button to deck pages. Card details and prices come from Scryfall's public API (api.scryfall.com). No remote code is loaded and no data is sent anywhere else."
+  }
+}

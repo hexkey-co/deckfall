@@ -1,0 +1,48 @@
+# Releases a version when a tag such as v1.2.0 is pushed: checks that the tag
+# matches the manifest's version, runs the checks, packages the Firefox and
+# Chrome extensions and the source, and attaches them to a GitHub release.
+#
+# With the AMO_JWT_ISSUER and AMO_JWT_SECRET repository secrets (API keys from
+# https://addons.mozilla.org/developers/addon/api/key/), it also submits the
+# version and its source to Firefox Add-ons for review, with the listing in
+# docs/store/amo-metadata.json. Without them, upload the release's files by hand.
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+      AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+      VERSION: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Unit tests
+        run: npm test
+      - name: Check the tag, lint, and package
+        run: npm run package -- --tag "$VERSION"
+      - name: Attach the packages to a GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$VERSION" web-ext-artifacts/*.zip --title "Deckfall ${VERSION#v}" --generate-notes
+      - name: Submit to Firefox Add-ons
+        if: env.AMO_JWT_ISSUER != '' && env.AMO_JWT_SECRET != ''
+        # Submits without waiting for Mozilla's review, which can take days.
+        run: >-
+          npx web-ext sign --channel listed --approval-timeout 0
+          --api-key "$AMO_JWT_ISSUER" --api-secret "$AMO_JWT_SECRET"
+          --upload-source-code "web-ext-artifacts/deckfall-source-${VERSION#v}.zip"
+          --amo-metadata docs/store/amo-metadata.json
